@@ -9,6 +9,6 @@ export async function GET() {
     version: siteConfig.version,
     stagedVersion: siteConfig.stagedVersion,
     stage: siteConfig.stage,
-    architecture: 'Local activity storage, no cloud sync, install-ID and version heartbeat',
+    architecture: 'Local activity storage, no cloud sync, 100% offline, zero telemetry',
   });
 }

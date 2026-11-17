@@ -23,12 +23,11 @@ def qapp():
 
 @pytest.fixture(autouse=True)
 def isolate_test_environment(monkeypatch, tmp_path):
-    """Ensure test mode is set, database is isolated, and background telemetry is disabled."""
+    """Ensure test mode is set and database is isolated."""
     monkeypatch.setenv("DW_TEST_MODE", "1")
     db_file = tmp_path / f"test_gui_{uuid.uuid4().hex[:8]}.db"
     Repository.set_db_path_override(db_file)
-    with patch("tracker.telemetry.TelemetryManager"):
-        yield
+    yield
     Repository.set_db_path_override(None)
 
 

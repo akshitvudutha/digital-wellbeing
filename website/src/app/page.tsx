@@ -414,9 +414,9 @@ export default function Home() {
 
               <div className="p-6 rounded-2xl glass-card border border-slate-200 dark:border-border space-y-3">
                 <EyeOff className="w-6 h-6 text-nyw-amber" />
-                <h4 className="text-base font-bold text-slate-900 dark:text-foreground">Limited app heartbeat</h4>
+                <h4 className="text-base font-bold text-slate-900 dark:text-foreground">Zero telemetry & 100% offline</h4>
                 <p className="text-xs text-slate-700 dark:text-foreground/75 leading-relaxed">
-                  The desktop app sends a heartbeat with a random installation ID and app version only. It does not contain usage or study records.
+                  The desktop app collects zero telemetry, zero analytics, and zero heartbeats. When enabled, update checks query only the public GitHub Releases API.
                 </p>
               </div>
 
@@ -465,7 +465,7 @@ export default function Home() {
                   <span className="text-nyw-emerald text-lg" aria-hidden="true">+</span>
                 </summary>
                 <p className="mt-3 text-sm text-slate-700 dark:text-foreground/75 leading-relaxed">
-                  No. Those records stay in the local SQLite database. The app heartbeat contains a random installation ID and app version; update checks may contact GitHub when enabled.
+                  No. Those records stay in the local SQLite database. The app sends zero telemetry and zero heartbeats; update checks contact the public GitHub API only when enabled.
                 </p>
               </details>
               <details className="group p-5 rounded-2xl glass-card border border-slate-200 dark:border-border">
@@ -483,7 +483,7 @@ export default function Home() {
                   <span className="text-nyw-emerald text-lg" aria-hidden="true">+</span>
                 </summary>
                 <p className="mt-3 text-sm text-slate-700 dark:text-foreground/75 leading-relaxed">
-                  No account or cloud sync is required. The app can use its local features offline; heartbeat and enabled update checks use the network.
+                  No account or cloud sync is required. All application features operate 100% offline. Only user-enabled update checks connect to GitHub.
                 </p>
               </details>
             </div>

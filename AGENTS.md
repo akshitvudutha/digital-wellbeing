@@ -36,7 +36,7 @@ The desktop application is built with Python 3.11+ and PySide6 (Qt). Its package
   - Idle detection via Win32 `GetLastInputInfo` (`idle.py`).
   - WinRT media playback state monitoring (`media.py`).
   - SleepGuard inactivity state machine (`sleepguard.py`).
-  - Usage categorization (`categorizer.py`) and diagnostic telemetry (`diagnostics.py`, `telemetry.py`).
+  - Usage categorization (`categorizer.py`) and diagnostic telemetry (`diagnostics.py`).
 - `protection/`: User wellbeing policy enforcement:
   - Process termination and launch interception (`app_locker.py`).
   - Hosts file blocking and DNS sinkholing (`website_blocker.py`).

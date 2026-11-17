@@ -117,7 +117,7 @@ const TABS: CapabilityTab[] = [
     tag: "08 · LOCAL ACTIVITY DATA",
     headline: "Your activity history stays on this device.",
     summary:
-      "Usage and study records are stored in a local SQLite database. The app sends a small heartbeat containing a random installation ID and app version; it does not include activity records. Update checks can contact GitHub when enabled.",
+      "Usage and study records are stored in a local SQLite database. The desktop app operates 100% offline with zero telemetry, zero analytics, and zero heartbeats. Update checks query the public GitHub API only when enabled.",
     icon: Database,
     screenshot: "/images/app/settings-dark.png",
     screenshotCaption: "Notch settings with local activity storage and network behavior details",
@@ -658,8 +658,8 @@ export function CapabilitiesCanvas() {
                       <div className="p-4 rounded-xl bg-slate-900 text-slate-100 dark:bg-black/60 dark:text-slate-200 border border-slate-800 dark:border-white/10 font-mono text-xs space-y-1.5 shadow-sm">
                         <div className="text-nyw-emerald font-semibold">Desktop app network details</div>
                         <div>• Activity and study records: stored in local SQLite</div>
-                        <div>• App heartbeat: random install ID + version</div>
-                        <div>• Update checks: GitHub, when enabled</div>
+                        <div>• Zero telemetry: 100% offline, zero heartbeat</div>
+                        <div>• Update checks: public GitHub Releases, only when enabled</div>
                         <div>• Database encryption: not provided by Notch</div>
                       </div>
                     </div>

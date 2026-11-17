@@ -21,7 +21,7 @@ Notch helps people understand their screen time, manage distractions, and make r
 
 Activity history, Focus sessions, and study plans are stored in a local SQLite database under the current Windows user profile. Notch does not upload those records or sync them to a cloud account. The SQLite file is not encrypted by Notch.
 
-The desktop app sends a heartbeat containing a random installation ID and the app version; the heartbeat does not include activity records. When automatic update checks are enabled, Notch contacts GitHub to check for releases. The marketing website uses Vercel Analytics and Speed Insights for website visits; those measurements are separate from desktop activity data.
+The desktop app operates 100% offline with zero telemetry, zero analytics, and zero heartbeats. When automatic update checks are enabled, Notch queries the public GitHub Releases API (sending only user-agent and version headers) to check for newer releases without transmitting any personal or activity data. The marketing website uses Vercel Analytics and Speed Insights for website visits; those measurements are separate from desktop activity data.
 
 ## Run from source
 

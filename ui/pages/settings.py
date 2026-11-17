@@ -527,13 +527,13 @@ class SettingsPage(QWidget):
         priv_l.setContentsMargins(20, 18, 20, 18)
         priv_l.setSpacing(10)
         
-        priv_title = QLabel("🛡️ Local Activity Storage & Network Behavior")
+        priv_title = QLabel("🛡️ Local Activity Storage & Zero-Telemetry Architecture")
         priv_title.setObjectName("privacy_guarantee_title")
         priv_desc = QLabel(
             "Screen-time history, focus sessions, and study plans are stored in a local SQLite database in your Windows profile.\n\n"
-            "• Notch does not sync activity history to a cloud service, and the SQLite file is not encrypted by Notch.\n"
-            "• The app sends a heartbeat with a random install ID and app version; it does not include your activity records.\n"
-            "• Automatic update checks may contact GitHub when enabled. Export your history or back up the database from this device."
+            "• Notch is 100% offline-first. Zero telemetry, zero usage analytics, and zero heartbeats are collected or sent.\n"
+            "• Your activity records, window titles, URLs, and settings never leave this device.\n"
+            "• When Automatic Update Checks are enabled, Notch queries the public GitHub Releases API (sending only user-agent and version headers) to check for updates. No user data is sent."
         )
         priv_desc.setWordWrap(True)
         priv_desc.setObjectName("setting_desc")

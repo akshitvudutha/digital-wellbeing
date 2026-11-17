@@ -48,7 +48,7 @@ describe('Notch Public Release & Distribution System', () => {
     assert.equal(data.stage, 'Public Release');
     assert.equal(
       data.architecture,
-      'Local activity storage, no cloud sync, install-ID and version heartbeat'
+      'Local activity storage, no cloud sync, 100% offline, zero telemetry'
     );
   });
 
