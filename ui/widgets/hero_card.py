@@ -41,9 +41,9 @@ class CategoryProportionBar(QWidget):
             dur = float(item.get("total_s", 0.0))
             if dur <= 0:
                 continue
-            cat_str = item.get("category", "").lower()
+            cat_raw = item.get("category", "")
             try:
-                cat = AppCategory(cat_str)
+                cat = cat_raw if isinstance(cat_raw, AppCategory) else AppCategory(str(cat_raw).strip().title())
                 color_hex = CATEGORY_COLORS.get(cat, tm.color("accent"))
             except ValueError:
                 color_hex = tm.color("text_muted")
@@ -55,15 +55,15 @@ class CategoryProportionBar(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         rect = QRectF(0, 0, self.width(), self.height())
-        radius = 6.0
+        radius = min(6.0, float(self.height()) / 2.0)
 
         # Draw base track
         base_path = QPainterPath()
         base_path.addRoundedRect(rect, radius, radius)
-        from ui.theme import ThemeManager
+        from ui.theme import ThemeManager, parse_css_color
         tm = ThemeManager.instance()
-        
-        painter.fillPath(base_path, QColor(tm.color("border")))
+
+        painter.fillPath(base_path, parse_css_color(tm.color("border_subtle")))
 
         if not self._segments or self._total_s <= 0:
             return

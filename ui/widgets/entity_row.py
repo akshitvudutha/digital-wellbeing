@@ -57,8 +57,8 @@ class EntityRow(QFrame):
 
     def _setup_ui(self, badge: Optional[Union[StatusBadge, str]], badge_variant: str) -> None:
         self._main_layout = QHBoxLayout(self)
-        self._main_layout.setContentsMargins(12, 10, 12, 10)
-        self._main_layout.setSpacing(12)
+        self._main_layout.setContentsMargins(12, 9, 12, 9)
+        self._main_layout.setSpacing(10)
 
         # 1. Leading Icon
         self._icon_lbl = QLabel(self)
@@ -163,8 +163,7 @@ class EntityRow(QFrame):
         tm = ThemeManager.instance()
 
         card_bg = "transparent"
-        hover_bg = "rgba(255, 255, 255, 0.04)" if is_dark else "rgba(0, 0, 0, 0.03)"
-        border_col = tm.color("border")
+        hover_bg = tm.color("surface_hover")
         accent = tm.color("accent")
         focus_ring = tm.color("focus_ring")
 
@@ -182,25 +181,24 @@ class EntityRow(QFrame):
             }}
             QLabel#entity_primary_text {{
                 color: {tm.color('text_main')};
-                font-size: 14px;
-                font-weight: 700;
+                font-size: 13.5px;
+                font-weight: 600;
                 background: transparent;
             }}
             QLabel#entity_secondary_text {{
                 color: {tm.color('text_sub')};
                 font-size: 12px;
-                font-weight: 500;
+                font-weight: 400;
                 background: transparent;
             }}
             QLabel#entity_trailing_text {{
                 color: {tm.color('text_sub')};
-                font-size: 13px;
+                font-size: 12.5px;
                 font-weight: 600;
-                font-family: monospace;
                 background: transparent;
             }}
             QProgressBar#entity_progress_bar {{
-                background-color: {tm.color('surface_secondary')};
+                background-color: {tm.color('track')};
                 border: none;
                 border-radius: 2px;
             }}

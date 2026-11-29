@@ -30,6 +30,8 @@ class StatCard(QFrame):
         subtext: str = "",
         trend: Optional[str] = None,
         trend_direction: Optional[str] = None,
+        compact: bool = False,
+        featured: bool = False,
         parent=None,
     ) -> None:
         super().__init__(parent)
@@ -38,6 +40,8 @@ class StatCard(QFrame):
         self._icon_str = icon
         self._trend = trend
         self._trend_direction = trend_direction
+        self._compact = compact
+        self._featured = featured
         self._setup_ui(label, value, icon, subtext, trend)
 
         from ui.theme import ThemeManager
@@ -46,16 +50,26 @@ class StatCard(QFrame):
 
     def _setup_ui(self, label: str, value: str, icon: str, subtext: str, trend: Optional[str]) -> None:
         self._layout = QVBoxLayout(self)
-        self._layout.setContentsMargins(20, 18, 20, 18)
-        self._layout.setSpacing(10)
+        if self._featured:
+            self._layout.setContentsMargins(20, 18, 20, 18)
+            self._layout.setSpacing(8)
+            icon_box = 36
+        elif self._compact:
+            self._layout.setContentsMargins(14, 12, 14, 12)
+            self._layout.setSpacing(5)
+            icon_box = 26
+        else:
+            self._layout.setContentsMargins(18, 16, 18, 16)
+            self._layout.setSpacing(8)
+            icon_box = 32
 
         top_row = QHBoxLayout()
         top_row.setContentsMargins(0, 0, 0, 0)
 
-        # Icon pill with soft translucent glow
+        # Icon pill with soft tonal tint
         self._icon_label = QLabel(self)
         self._icon_label.setObjectName("stat_card_icon")
-        self._icon_label.setFixedSize(40, 40)
+        self._icon_label.setFixedSize(icon_box, icon_box)
         self._icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._update_icon_display(icon)
 
@@ -64,7 +78,7 @@ class StatCard(QFrame):
 
         if icon:
             top_row.addWidget(self._icon_label)
-            top_row.addSpacing(12)
+            top_row.addSpacing(8 if self._compact else 10)
         else:
             self._icon_label.hide()
 
@@ -91,6 +105,7 @@ class StatCard(QFrame):
         if subtext:
             self._subtext_label = QLabel(subtext, self)
             self._subtext_label.setObjectName("stat_card_subtext")
+            self._subtext_label.setWordWrap(True)
             self._layout.addWidget(self._subtext_label)
         else:
             self._subtext_label = None
@@ -108,9 +123,10 @@ class StatCard(QFrame):
 
         tm = ThemeManager.instance()
         accent = tm.color(self._accent_key)
+        px_size = 18 if self._featured else (14 if self._compact else 17)
 
         if icon in ICONS:
-            pm = get_pixmap(icon, color=accent, size=20)
+            pm = get_pixmap(icon, color=accent, size=px_size)
             self._icon_label.setPixmap(pm)
             self._icon_label.setText("")
         else:
@@ -136,31 +152,37 @@ class StatCard(QFrame):
                 else:
                     direction = "neutral"
 
-            if direction == "up":
+            if direction in ("up", "positive"):
                 trend_col = tm.color("accent")
-            elif direction == "down":
+            elif direction in ("down", "negative"):
                 trend_col = tm.color("danger_text") if not is_dark else "#F87171"
+            elif direction == "warning":
+                trend_col = tm.color("accent_amber")
             else:
                 trend_col = tm.color("text_sub")
 
         from PySide6.QtGui import QColor
         qc_trend = QColor(trend_col)
-        bg_trend = f"rgba({qc_trend.red()}, {qc_trend.green()}, {qc_trend.blue()}, 0.12)" if qc_trend.isValid() else "transparent"
-        border_trend = f"rgba({qc_trend.red()}, {qc_trend.green()}, {qc_trend.blue()}, 0.25)" if qc_trend.isValid() else "transparent"
+        bg_trend = f"rgba({qc_trend.red()}, {qc_trend.green()}, {qc_trend.blue()}, 0.10)" if qc_trend.isValid() else "transparent"
+        border_trend = f"rgba({qc_trend.red()}, {qc_trend.green()}, {qc_trend.blue()}, 0.20)" if qc_trend.isValid() else "transparent"
 
         qc_accent = QColor(accent)
-        bg_icon = f"rgba({qc_accent.red()}, {qc_accent.green()}, {qc_accent.blue()}, 0.12)" if qc_accent.isValid() else "transparent"
-        border_icon = f"rgba({qc_accent.red()}, {qc_accent.green()}, {qc_accent.blue()}, 0.25)" if qc_accent.isValid() else "transparent"
+        bg_icon = f"rgba({qc_accent.red()}, {qc_accent.green()}, {qc_accent.blue()}, 0.10)" if qc_accent.isValid() else "transparent"
+
+        val_px = "30px" if self._featured else ("20px" if self._compact else "26px")
+        lbl_px = "10.5px" if self._compact else "11px"
+        sub_px = "11.5px" if self._compact else "12px"
+        icon_rad = "6px" if self._compact else "8px"
 
         self.setStyleSheet(f"""
-            QLabel#stat_card_label {{ color: {tm.color('text_sub')}; font-size: 11px; font-weight: 800; letter-spacing: 0.8px; }}
-            QLabel#stat_card_value {{ font-size: 32px; font-weight: 900; color: {tm.color('text_main')}; letter-spacing: -0.8px; }}
-            QLabel#stat_card_subtext {{ color: {tm.color('text_sub')}; font-size: 12px; font-weight: 600; }}
+            QLabel#stat_card_label {{ color: {tm.color('text_muted')}; font-size: {lbl_px}; font-weight: 700; letter-spacing: 0.9px; }}
+            QLabel#stat_card_value {{ font-size: {val_px}; font-weight: 700; color: {tm.color('text_main')}; letter-spacing: -0.5px; }}
+            QLabel#stat_card_subtext {{ color: {tm.color('text_sub')}; font-size: {sub_px}; font-weight: 500; }}
             QLabel#stat_card_trend {{
                 color: {trend_col};
                 font-size: 11px;
-                font-weight: 700;
-                padding: 3px 8px;
+                font-weight: 600;
+                padding: 2px 8px;
                 border-radius: 6px;
                 background-color: {bg_trend};
                 border: 1px solid {border_trend};
@@ -170,9 +192,9 @@ class StatCard(QFrame):
         self._icon_label.setStyleSheet(
             f"color: {accent}; "
             f"background-color: {bg_icon}; "
-            f"border: 1px solid {border_icon}; "
-            f"border-radius: 12px; "
-            f"font-size: 18px;"
+            f"border: none; "
+            f"border-radius: {icon_rad}; "
+            f"font-size: 15px;"
         )
         self._update_icon_display(self._icon_str)
 

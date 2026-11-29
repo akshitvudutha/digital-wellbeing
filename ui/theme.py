@@ -12,6 +12,25 @@ from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication, QAbstractButton, QProxyStyle, QStyle, QTabBar
 
 
+# Standardized Notch Design Tokens (Scale constants for shared components & pages)
+SPACE_XS = 4
+SPACE_SM = 8
+SPACE_MD = 12
+SPACE_LG = 16
+SPACE_XL = 24
+SPACE_2XL = 32
+
+PAGE_MARGIN_H = 32
+PAGE_MARGIN_V = 24
+CONTENT_MAX_WIDTH = 1120
+SIDEBAR_WIDTH = 224
+
+RADIUS_SM = 6
+RADIUS_MD = 8
+RADIUS_LG = 12
+RADIUS_XL = 16
+
+
 class FocusIndicatorStyle(QProxyStyle):
     """Use the shared themed ring instead of Qt's extra inner focus rectangle."""
 
@@ -42,10 +61,11 @@ class ButtonFocusPolicyFilter(QObject):
         )
 
     def eventFilter(self, watched, event):
-        if event.type() in (QEvent.Type.Show, QEvent.Type.Polish):
+        ev_type = event.type()
+        if ev_type == QEvent.Type.Show or ev_type == QEvent.Type.Polish:
             if isinstance(watched, (QAbstractButton, QTabBar)) and watched.focusPolicy() == Qt.FocusPolicy.StrongFocus:
                 watched.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        elif event.type() == QEvent.Type.MouseButtonPress:
+        elif ev_type == QEvent.Type.MouseButtonPress:
             app = QApplication.instance()
             focused = app.focusWidget() if app else None
             target = watched if hasattr(watched, "parentWidget") else None
@@ -55,7 +75,7 @@ class ButtonFocusPolicyFilter(QObject):
                 )
                 if self._clears_on_mouse(focused) or not same_control:
                     focused.clearFocus()
-        return super().eventFilter(watched, event)
+        return False
 
 
 def is_system_dark() -> bool:
@@ -147,20 +167,22 @@ class ThemeManager(QObject):
             return {
                 "bg": "#080A0D",
                 "window_bg": "transparent",      # Allows Mica to show through or dark obsidian fallback
-                "sidebar_bg": "rgba(10, 13, 18, 0.75)",  # Deep frosted obsidian sidebar
-                "surface": "rgba(18, 22, 29, 0.65)",     # Translucent dark obsidian surface
-                "surface_elevated": "#11151C",           # Solid surface for dense data
-                "surface_secondary": "rgba(255, 255, 255, 0.03)", # Ultra soft secondary surface
-                "surface_hover": "rgba(255, 255, 255, 0.06)",
-                "surface_pressed": "rgba(255, 255, 255, 0.09)",
-                "card_bg": "rgba(18, 22, 29, 0.65)",
-                "surface_card": "rgba(18, 22, 29, 0.65)",
-                "card_hover": "rgba(24, 30, 40, 0.85)",
-                "card_pressed": "rgba(14, 18, 24, 0.95)",
-                "border": "rgba(255, 255, 255, 0.08)",   # Restrained hairline borders
+                "sidebar_bg": "rgba(13, 16, 23, 0.90)",  # Deep charcoal sidebar rail cleanly separated from canvas
+                "surface": "rgba(19, 23, 31, 0.88)",     # Translucent deep charcoal surface
+                "surface_elevated": "#171C26",           # Solid elevated surface for menus/dialogs/popovers
+                "surface_subtle": "rgba(255, 255, 255, 0.028)", # Subtle borderless inset layer
+                "surface_secondary": "rgba(255, 255, 255, 0.04)", # Soft secondary control surface
+                "surface_hover": "rgba(255, 255, 255, 0.07)",
+                "surface_pressed": "rgba(255, 255, 255, 0.10)",
+                "card_bg": "rgba(19, 23, 31, 0.88)",
+                "surface_card": "rgba(19, 23, 31, 0.88)",
+                "card_hover": "rgba(26, 31, 42, 0.94)",
+                "card_pressed": "rgba(14, 18, 25, 0.96)",
+                "border_subtle": "rgba(255, 255, 255, 0.055)",
+                "border": "rgba(255, 255, 255, 0.085)",   # Restrained hairline borders
                 "border_strong": "rgba(255, 255, 255, 0.15)",
-                "border_hover": "rgba(255, 255, 255, 0.22)",
-                "input_bg": "rgba(15, 18, 24, 0.85)",    # Dark translucent inputs
+                "border_hover": "rgba(255, 255, 255, 0.18)",
+                "input_bg": "rgba(13, 16, 23, 0.92)",    # Deep obsidian inputs
                 "input_border": "rgba(255, 255, 255, 0.10)",
                 "input_hover": "rgba(255, 255, 255, 0.18)",
                 "text_main": "#F8FAFC",                  # Crisp slate white
@@ -172,9 +194,9 @@ class ThemeManager(QObject):
                 "accent_amber": "#F59E0B",               # NYW Brand Amber (from canonical logo)
                 "accent_amber_hover": "#D97706",
                 "accent_amber_bg": "rgba(245, 158, 11, 0.12)",
-                "accent_emerald_bg": "rgba(16, 185, 129, 0.12)",
-                "accent_primary_bg": "rgba(16, 185, 129, 0.12)",
-                "track": "rgba(255, 255, 255, 0.06)",
+                "accent_emerald_bg": "rgba(16, 185, 129, 0.11)",
+                "accent_primary_bg": "rgba(16, 185, 129, 0.11)",
+                "track": "rgba(255, 255, 255, 0.07)",
                 "center_circle": "transparent",
                 "grid": "rgba(255, 255, 255, 0.04)",
                 
@@ -200,12 +222,13 @@ class ThemeManager(QObject):
                 "indigo_text": "#818CF8",
                 
                 "window_gradient": "transparent",
-                "primary_btn_gradient": "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #10B981, stop:1 #059669)",
-                "primary_btn_hover": "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #34D399, stop:1 #10B981)",
-                "secondary_btn_bg": "rgba(255, 255, 255, 0.05)",
-                "secondary_btn_hover": "rgba(255, 255, 255, 0.10)",
+                "primary_btn_gradient": "#059669",
+                "primary_btn_hover": "#10B981",
+                "primary_btn_border": "rgba(255, 255, 255, 0.14)",
+                "secondary_btn_bg": "rgba(255, 255, 255, 0.045)",
+                "secondary_btn_hover": "rgba(255, 255, 255, 0.09)",
                 "secondary_btn_pressed": "rgba(255, 255, 255, 0.03)",
-                "secondary_btn_border": "rgba(255, 255, 255, 0.12)",
+                "secondary_btn_border": "rgba(255, 255, 255, 0.11)",
                 "secondary_btn_text": "#F8FAFC",
                 "focus_ring": "#10B981",
             }
@@ -213,22 +236,24 @@ class ThemeManager(QObject):
             return {
                 "bg": "#F8FAFC",
                 "window_bg": "transparent",
-                "sidebar_bg": "rgba(248, 250, 252, 0.90)",
-                "surface": "rgba(255, 255, 255, 0.95)",
+                "sidebar_bg": "rgba(241, 245, 249, 0.94)",
+                "surface": "rgba(255, 255, 255, 0.98)",
                 "surface_elevated": "#FFFFFF",
-                "surface_secondary": "rgba(0, 0, 0, 0.04)",
-                "surface_hover": "rgba(0, 0, 0, 0.06)",
-                "surface_pressed": "rgba(0, 0, 0, 0.09)",
+                "surface_subtle": "rgba(15, 23, 42, 0.025)",
+                "surface_secondary": "rgba(15, 23, 42, 0.04)",
+                "surface_hover": "rgba(15, 23, 42, 0.06)",
+                "surface_pressed": "rgba(15, 23, 42, 0.09)",
                 "card_bg": "#FFFFFF",
                 "surface_card": "#FFFFFF",
                 "card_hover": "#F8FAFC",
                 "card_pressed": "#F1F5F9",
-                "border": "rgba(0, 0, 0, 0.09)",
-                "border_strong": "rgba(0, 0, 0, 0.16)",
-                "border_hover": "rgba(0, 0, 0, 0.25)",
+                "border_subtle": "rgba(15, 23, 42, 0.065)",
+                "border": "rgba(15, 23, 42, 0.09)",
+                "border_strong": "rgba(15, 23, 42, 0.16)",
+                "border_hover": "rgba(15, 23, 42, 0.22)",
                 "input_bg": "#FFFFFF",
-                "input_border": "rgba(0, 0, 0, 0.14)",
-                "input_hover": "rgba(0, 0, 0, 0.24)",
+                "input_border": "rgba(15, 23, 42, 0.14)",
+                "input_hover": "rgba(15, 23, 42, 0.24)",
                 "text_main": "#0F172A",                  # Deep slate, maximum contrast (16.9:1)
                 "text_sub": "#475569",                   # Rich slate, WCAG AAA compliant (6.7:1)
                 "text_muted": "#526071",                 # Refined slate, passes WCAG AA (5.5:1 on white, 5.0:1 on card)
@@ -238,9 +263,9 @@ class ThemeManager(QObject):
                 "accent_amber": "#B45309",               # Amber-700, WCAG AA compliant on light (5.0:1)
                 "accent_amber_hover": "#92400E",
                 "accent_amber_bg": "rgba(180, 83, 9, 0.12)",
-                "accent_emerald_bg": "rgba(4, 120, 87, 0.12)",
-                "accent_primary_bg": "rgba(4, 120, 87, 0.12)",
-                "track": "rgba(0, 0, 0, 0.07)",
+                "accent_emerald_bg": "rgba(4, 120, 87, 0.10)",
+                "accent_primary_bg": "rgba(4, 120, 87, 0.10)",
+                "track": "rgba(15, 23, 42, 0.07)",
                 "center_circle": "transparent",
                 "grid": "rgba(0, 0, 0, 0.05)",
                 
@@ -266,12 +291,13 @@ class ThemeManager(QObject):
                 "indigo_text": "#4F46E5",
                 
                 "window_gradient": "transparent",
-                "primary_btn_gradient": "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #059669, stop:1 #047857)",
-                "primary_btn_hover": "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #047857, stop:1 #065F46)",
+                "primary_btn_gradient": "#047857",
+                "primary_btn_hover": "#059669",
+                "primary_btn_border": "rgba(0, 0, 0, 0.08)",
                 "secondary_btn_bg": "#FFFFFF",
                 "secondary_btn_hover": "#F1F5F9",
                 "secondary_btn_pressed": "#E2E8F0",
-                "secondary_btn_border": "rgba(0, 0, 0, 0.15)",
+                "secondary_btn_border": "rgba(15, 23, 42, 0.14)",
                 "secondary_btn_text": "#0F172A",
                 "focus_ring": "#047857",
             }
@@ -345,7 +371,7 @@ class ThemeManager(QObject):
             color: {self.color('secondary_btn_text')};
             border: 1px solid {self.color('secondary_btn_border')};
             border-radius: 8px;
-            padding: 8px 16px;
+            padding: 7px 14px;
             font-size: 13px;
             font-weight: 600;
         }}
@@ -360,13 +386,44 @@ class ThemeManager(QObject):
             color: {self.color('text_muted')};
             opacity: 0.5;
         }}
-        QPushButton#btn_primary, QPushButton[primary="true"] {{
-            background: {self.color('primary_btn_gradient')};
+        QPushButton#btn_primary, QPushButton[primary="true"], QPushButton[variant="primary"] {{
+            background-color: {self.color('primary_btn_gradient')};
             color: #FFFFFF;
-            border: 1px solid {self.color('border')};
+            border: 1px solid {self.color('primary_btn_border')};
+            font-weight: 600;
         }}
-        QPushButton#btn_primary:hover, QPushButton[primary="true"]:hover {{
-            background: {self.color('primary_btn_hover')};
+        QPushButton#btn_primary:hover, QPushButton[primary="true"]:hover, QPushButton[variant="primary"]:hover {{
+            background-color: {self.color('primary_btn_hover')};
+        }}
+        QPushButton#btn_primary:pressed, QPushButton[primary="true"]:pressed, QPushButton[variant="primary"]:pressed {{
+            background-color: {self.color('accent_pressed')};
+        }}
+        QPushButton[variant="secondary"] {{
+            background-color: {self.color('secondary_btn_bg')};
+            color: {self.color('secondary_btn_text')};
+            border: 1px solid {self.color('secondary_btn_border')};
+        }}
+        QPushButton[variant="ghost"] {{
+            background-color: transparent;
+            color: {self.color('text_sub')};
+            border: 1px solid transparent;
+            font-weight: 500;
+        }}
+        QPushButton[variant="ghost"]:hover {{
+            background-color: {self.color('surface_hover')};
+            color: {self.color('text_main')};
+            border-color: transparent;
+        }}
+        QPushButton[variant="ghost"]:pressed {{
+            background-color: {self.color('surface_pressed')};
+        }}
+        QPushButton[variant="danger"] {{
+            background-color: {self.color('danger_bg')};
+            color: {self.color('danger_text')};
+            border: 1px solid {self.color('danger_border')};
+        }}
+        QPushButton[variant="danger"]:hover {{
+            background-color: {self.color('danger_border')};
         }}
 
         /* ─── Scrollbars ───────────────────────────────────────────────────────── */
@@ -377,16 +434,52 @@ class ThemeManager(QObject):
         QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0px; }}
         QScrollBar:horizontal {{ border: none; background: transparent; height: 6px; margin: 0px; }}
         QScrollBar::handle:horizontal {{ background: {scroll_handle}; min-width: 36px; border-radius: 3px; }}
+        QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0px; }}
 
-        /* ─── Shared Components ────────────────────────────────────────────────── */
-        QLabel#empty_title {{
-            font-size: 16px;
+        /* ─── Shared Typography Roles ──────────────────────────────────────────── */
+        QLabel[role="page_title"] {{
+            font-size: 22px;
             font-weight: 700;
+            color: {self.color('text_main')};
+            letter-spacing: -0.4px;
+            background: transparent;
+        }}
+        QLabel[role="page_subtitle"] {{
+            font-size: 13px;
+            font-weight: 400;
+            color: {self.color('text_sub')};
+            background: transparent;
+        }}
+        QLabel[role="section_title"] {{
+            font-size: 11px;
+            font-weight: 700;
+            color: {self.color('text_muted')};
+            letter-spacing: 1.1px;
+            text-transform: uppercase;
+            background: transparent;
+        }}
+        QLabel[role="card_title"] {{
+            font-size: 14px;
+            font-weight: 600;
+            color: {self.color('text_main')};
+            background: transparent;
+        }}
+        QLabel[role="muted"] {{
+            font-size: 12px;
+            font-weight: 500;
+            color: {self.color('text_sub')};
+            background: transparent;
+        }}
+
+        /* ─── Shared Components & Tonal Surfaces ───────────────────────────────── */
+        QLabel#empty_title {{
+            font-size: 15px;
+            font-weight: 600;
             color: {self.color('text_main')};
         }}
         QLabel#empty_sub, QLabel#empty_subtitle {{
             font-size: 13px;
-            font-weight: 500;
+            font-weight: 400;
             color: {self.color('text_sub')};
         }}
         QLabel#empty_state_label, QLabel#empty_placeholder {{
@@ -399,22 +492,28 @@ class ThemeManager(QObject):
             color: {self.color('text_sub')};
         }}
 
-        QFrame#v2_card, QFrame#stat_card {{
+        QFrame#v2_card, QFrame#stat_card, QFrame[surface="card"] {{
             background-color: {self.color('card_bg')};
-            border: 1px solid {self.color('border')};
+            border: 1px solid {self.color('border_subtle')};
             border-radius: 12px;
         }}
-        QFrame#v2_card:hover, QFrame#stat_card:hover {{
+        QFrame#v2_card:hover, QFrame#stat_card:hover, QFrame[surface="card"]:hover {{
             background-color: {self.color('card_hover')};
-            border: 1px solid {self.color('border_hover')};
+            border: 1px solid {self.color('border')};
         }}
-        
-        QFrame#dense_card {{
+
+        QFrame[surface="subtle"] {{
+            background-color: {self.color('surface_subtle')};
+            border: none;
+            border-radius: 10px;
+        }}
+
+        QFrame#dense_card, QFrame[surface="elevated"] {{
             background-color: {self.color('surface_elevated')};
             border: 1px solid {self.color('border')};
             border-radius: 12px;
         }}
-        QFrame#dense_card:hover {{
+        QFrame#dense_card:hover, QFrame[surface="elevated"]:hover {{
             border: 1px solid {self.color('border_hover')};
         }}
         
@@ -422,12 +521,15 @@ class ThemeManager(QObject):
             background-color: {self.color('input_bg')};
             border: 1px solid {self.color('input_border')};
             border-radius: 8px;
-            padding: 8px 12px;
+            padding: 7px 12px;
             color: {self.color('text_main')};
             font-size: 13px;
         }}
-        QComboBox:hover, QSpinBox:hover, QLineEdit:hover, QComboBox:focus, QSpinBox:focus, QLineEdit:focus {{
-            border-color: {self.color('accent')};
+        QComboBox:hover, QSpinBox:hover, QLineEdit:hover {{
+            border-color: {self.color('border_hover')};
+        }}
+        QComboBox:focus, QSpinBox:focus, QLineEdit:focus {{
+            border: 2px solid {self.color('focus_ring')};
             background-color: {self.color('surface_elevated')};
         }}
         QComboBox::drop-down {{
@@ -526,6 +628,36 @@ class ThemeManager(QObject):
         """
 
         app.setStyleSheet(glass_styles)
+
+def parse_css_color(value: str, fallback: str = "#000000") -> QColor:
+    """Parse hex or CSS rgb()/rgba() token strings into a valid QColor for QPainter."""
+    if not value:
+        return QColor(fallback)
+    text = value.strip()
+    qc = QColor(text)
+    if qc.isValid():
+        return qc
+    lower = text.lower()
+    if lower.startswith("rgba(") and lower.endswith(")"):
+        parts = [p.strip() for p in text[5:-1].split(",")]
+        if len(parts) == 4:
+            try:
+                r, g, b = int(float(parts[0])), int(float(parts[1])), int(float(parts[2]))
+                a_raw = float(parts[3])
+                a = int(round(a_raw * 255)) if a_raw <= 1.0 else int(round(a_raw))
+                return QColor(max(0, min(255, r)), max(0, min(255, g)), max(0, min(255, b)), max(0, min(255, a)))
+            except ValueError:
+                pass
+    elif lower.startswith("rgb(") and lower.endswith(")"):
+        parts = [p.strip() for p in text[4:-1].split(",")]
+        if len(parts) == 3:
+            try:
+                r, g, b = int(float(parts[0])), int(float(parts[1])), int(float(parts[2]))
+                return QColor(max(0, min(255, r)), max(0, min(255, g)), max(0, min(255, b)))
+            except ValueError:
+                pass
+    return QColor(fallback)
+
 
 def apply_mica(hwnd: int, dark_mode: bool = True) -> None:
     """Applies Windows 11 Mica backdrop to the specified window handle."""

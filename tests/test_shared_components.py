@@ -297,3 +297,146 @@ def test_segmented_control_theme_switching(qapp):
 
     tm.set_theme("dark", app=qapp)
     assert control.current_index() == 0
+
+
+# ─── 5. PageHeader, SectionHeader, EmptyState, BackHeader & GroupedNavBar ────
+
+def test_page_header_back_and_actions(qapp):
+    """Verify PageHeader typography, subtitle visibility, back signal, and action slots."""
+    from ui.widgets.page_header import PageHeader, SectionHeader
+    from ui.widgets.back_header import BackHeader
+    tm = ThemeManager.instance()
+    tm.set_theme("dark", app=qapp)
+
+    header = PageHeader("Usage Analytics", "Local screen time breakdown", back_enabled=True)
+    header.show()
+
+    backs = []
+    header.back_requested.connect(lambda: backs.append(True))
+    assert not header._back_btn.isHidden()
+    assert header.title_label.text() == "Usage Analytics"
+    assert header.subtitle_label.text() == "Local screen time breakdown"
+
+    action_btn = QPushButton("Export")
+    header.add_action(action_btn)
+    assert header._actions_layout.count() == 1
+
+    header._back_btn.click()
+    assert backs == [True]
+
+    header.set_back_visible(False)
+    assert header._back_btn.isHidden()
+
+    back_hdr = BackHeader("App Details", "Activity breakdown")
+    back_hdr.show()
+    assert not back_hdr._back_btn.icon().isNull()
+
+    sec = SectionHeader("Top Applications", count_text="5", action_text="View all")
+    sec.show()
+    assert sec.title_label.text() == "TOP APPLICATIONS"
+    assert sec.count_label.text() == "5"
+    tm.set_theme("light", app=qapp)
+    assert sec.title_label.text() == "TOP APPLICATIONS"
+    assert not back_hdr._back_btn.icon().isNull()
+    tm.set_theme("dark", app=qapp)
+
+
+def test_empty_state_and_fluent_controls_theme(qapp):
+    """Verify EmptyState and refined Fluent controls work cleanly in Dark and Light themes."""
+    from ui.widgets.empty_state import EmptyState
+    from ui.widgets.fluent import IconButton, ToggleSwitch
+    tm = ThemeManager.instance()
+
+    state = EmptyState(
+        icon_name="clock",
+        title="No Timers Configured",
+        description="Set daily limits to keep distracting apps in check.",
+        action_text="Add Timer",
+        bordered=True,
+    )
+    state.show()
+
+    triggered = []
+    state.action_clicked.connect(lambda: triggered.append(True))
+    assert state.title_label.text() == "No Timers Configured"
+    assert not state.action_btn.isHidden()
+    state.action_btn.click()
+    assert triggered == [True]
+
+    toggle = ToggleSwitch()
+    toggle.show()
+    toggle.setChecked(True)
+    assert toggle.isChecked()
+
+    refresh_btn = IconButton("↻")
+    refresh_btn.show()
+    assert refresh_btn.focusPolicy() == Qt.FocusPolicy.TabFocus
+
+    tm.set_theme("light", app=qapp)
+    assert not state._icon_holder.pixmap().isNull()
+    toggle.repaint()
+    refresh_btn.repaint()
+    tm.set_theme("dark", app=qapp)
+
+
+def test_grouped_nav_bar_splits_primary_secondary_and_reflows_narrow(qapp):
+    """Verify GroupedNavBar separates primary/secondary segments and wraps cleanly at narrow widths."""
+    from ui.widgets.segmented_control import GroupedNavBar
+    tm = ThemeManager.instance()
+    tm.set_theme("dark", app=qapp)
+
+    primary = [
+        ("Overview", 0),
+        ("Focus Mode", 1),
+        ("Distraction Blocker", 2),
+        ("Study Planner", 3),
+        ("Daily Goals", 4),
+    ]
+    secondary = [
+        ("Analytics", 5),
+        ("Focus History", 6),
+        ("Settings", 7),
+    ]
+    nav = GroupedNavBar(primary, secondary, default_value=0)
+    wide_width = max(
+        1000,
+        nav.primary_control.sizeHint().width() + nav._secondary_frame.sizeHint().width() + 80,
+    )
+    nav.resize(wide_width, 80)
+    nav.show()
+    qapp.processEvents()
+
+    assert nav.current_value() == 0
+    assert nav._is_wrapped is False
+
+    seen = []
+    nav.selection_changed.connect(seen.append)
+    nav.set_current_value(5)
+    assert nav.current_value() == 5
+    assert seen[-1] == 5
+    assert nav._secondary_buttons[0].isChecked()
+    assert not any(btn.isChecked() for btn in nav.primary_control._buttons)
+
+    # Switch back to a primary destination
+    nav.set_current_value(2)
+    assert nav.current_value() == 2
+    assert not any(btn.isChecked() for btn in nav._secondary_buttons)
+    assert nav.primary_control._buttons[2].isChecked()
+
+    # Narrow laptop width triggers clean vertical reflow rather than side-by-side clipping
+    narrow_width = min(
+        680,
+        nav.primary_control.sizeHint().width() + 20,
+    ) if nav.primary_control.sizeHint().width() <= 680 else (
+        nav.primary_control.sizeHint().width() + 20
+    )
+    nav.resize(narrow_width, 100)
+    qapp.processEvents()
+    assert nav._is_wrapped is True
+    assert nav.minimumSizeHint().width() < nav.primary_control.sizeHint().width() + nav._secondary_frame.sizeHint().width()
+
+    tm.set_theme("light", app=qapp)
+    assert nav.current_value() == 2
+    tm.set_theme("dark", app=qapp)
+
+

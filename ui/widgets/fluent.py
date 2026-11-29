@@ -23,12 +23,12 @@ class FluentCard(QFrame):
         self.setStyleSheet(f"""
             QFrame#fluent_card {{
                 background-color: {tm.color('card_bg')};
-                border: 1px solid {tm.color('border')};
+                border: 1px solid {tm.color('border_subtle')};
                 border-radius: 12px;
             }}
             QFrame#fluent_card:hover {{
                 background-color: {tm.color('card_hover')};
-                border: 1px solid {tm.color('border_hover')};
+                border: 1px solid {tm.color('border')};
             }}
         """)
 
@@ -53,16 +53,16 @@ class FluentButton(QPushButton):
         if self._primary:
             self.setStyleSheet(f"""
                 QPushButton {{
-                    background: {tm.color('primary_btn_gradient')};
-                    color: #FFFFFF; /* Primary button text is always crisp white */
-                    border: 1px solid {tm.color('border')};
-                    border-radius: 6px;
-                    padding: 8px 16px;
-                    font-size: 14px;
+                    background-color: {tm.color('primary_btn_gradient')};
+                    color: #FFFFFF;
+                    border: 1px solid {tm.color('primary_btn_border')};
+                    border-radius: 8px;
+                    padding: 7px 14px;
+                    font-size: 13px;
                     font-weight: 600;
                 }}
                 QPushButton:hover {{
-                    background: {tm.color('primary_btn_hover')};
+                    background-color: {tm.color('primary_btn_hover')};
                 }}
                 QPushButton:pressed {{
                     background-color: {tm.color('accent_pressed')};
@@ -77,9 +77,9 @@ class FluentButton(QPushButton):
                     background-color: {tm.color('secondary_btn_bg')};
                     color: {tm.color('secondary_btn_text')};
                     border: 1px solid {tm.color('secondary_btn_border')};
-                    border-radius: 6px;
-                    padding: 8px 16px;
-                    font-size: 14px;
+                    border-radius: 8px;
+                    padding: 7px 14px;
+                    font-size: 13px;
                     font-weight: 600;
                 }}
                 QPushButton:hover {{
@@ -121,33 +121,32 @@ class FluentLabel(QLabel):
         if self._style == self.Style.TITLE:
             self.setStyleSheet(f"""
                 QLabel {{
-                    font-size: 28px;
-                    font-weight: 800;
+                    font-size: 22px;
+                    font-weight: 700;
                     color: {tm.color('text_main')};
-                    letter-spacing: -0.5px;
+                    letter-spacing: -0.4px;
                 }}
             """)
         elif self._style == self.Style.HEADING:
             self.setStyleSheet(f"""
                 QLabel {{
-                    font-size: 18px;
-                    font-weight: 700;
+                    font-size: 16px;
+                    font-weight: 600;
                     color: {tm.color('text_main')};
                 }}
             """)
         elif self._style == self.Style.SUBHEADING:
             self.setStyleSheet(f"""
                 QLabel {{
-                    font-size: 15px;
+                    font-size: 13.5px;
                     font-weight: 600;
                     color: {tm.color('text_sub')};
-                    letter-spacing: 0.2px;
                 }}
             """)
         elif self._style == self.Style.MUTED:
             self.setStyleSheet(f"""
                 QLabel {{
-                    font-size: 13px;
+                    font-size: 12px;
                     font-weight: 400;
                     color: {tm.color('text_muted')};
                 }}
@@ -155,7 +154,7 @@ class FluentLabel(QLabel):
         else: # Body
             self.setStyleSheet(f"""
                 QLabel {{
-                    font-size: 14px;
+                    font-size: 13.5px;
                     font-weight: 400;
                     color: {tm.color('text_main')};
                 }}
@@ -196,34 +195,38 @@ class ToggleSwitch(QAbstractButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         
-        from ui.theme import ThemeManager
+        from ui.theme import ThemeManager, parse_css_color
         tm = ThemeManager.instance()
         is_dark = tm.is_dark
         
         # Track Colors
         if self.isChecked():
-            track_color = QColor(tm.color('accent'))
+            track_color = parse_css_color(tm.color('accent'))
+            border_pen = Qt.PenStyle.NoPen
         else:
-            track_color = QColor(tm.color('card_hover'))
+            track_color = parse_css_color(tm.color('track'))
+            border_color = parse_css_color(tm.color('border_strong'))
+            border_pen = QPen(border_color, 1.0)
             
         # Hover state
         if self.underMouse() and not self.isChecked():
-            track_color = track_color.lighter(120) if is_dark else track_color.darker(110)
+            track_color = parse_css_color(tm.color('surface_hover'))
             
         # Draw track
-        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setPen(border_pen)
         painter.setBrush(QBrush(track_color))
-        painter.drawRoundedRect(0, 0, self.width(), self.height(), self.height() / 2.0, self.height() / 2.0)
+        painter.drawRoundedRect(QRectF(0.5, 0.5, self.width() - 1.0, self.height() - 1.0), self.height() / 2.0, self.height() / 2.0)
         
         # Thumb Colors
         if self.isChecked():
             thumb_color = QColor(255, 255, 255)
         else:
-            thumb_color = QColor(200, 200, 200) if is_dark else QColor(120, 120, 120)
+            thumb_color = QColor(203, 213, 225) if is_dark else QColor(100, 116, 139)
             if self.isDown(): # Press animation
                 thumb_color = thumb_color.darker(110)
         
         # Draw thumb
+        painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(thumb_color))
         painter.drawEllipse(QRectF(self._thumb_position, 4.0, 16.0, 16.0))
         painter.end()
@@ -233,9 +236,10 @@ class IconButton(QAbstractButton):
     """A minimal icon-only button with Fluent hover/press animations, scaling, and rotation."""
     def __init__(self, icon_text: str, parent=None):
         super().__init__(parent)
-        self.setFixedSize(44, 44)
+        self.setFixedSize(38, 38)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setProperty("mouse_focus_clears", True)
         self._icon_text = icon_text
         
         self._hover_progress = 0.0
@@ -353,7 +357,7 @@ class IconButton(QAbstractButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         
-        from ui.theme import ThemeManager
+        from ui.theme import ThemeManager, parse_css_color
         tm = ThemeManager.instance()
         is_dark = tm.is_dark
         
@@ -361,57 +365,51 @@ class IconButton(QAbstractButton):
         w = self.width()
         h = self.height()
         
-        # Leave some padding for shadow/glow
-        rect_w = w - 8
-        rect_h = h - 8
+        rect_w = w - 4
+        rect_h = h - 4
         
         center = QRectF(0, 0, w, h).center()
         painter.translate(center)
         painter.scale(self._scale, self._scale)
         
-        # Fluent Translucent Colors
+        # Calm tonal hover surface instead of heavy chrome
         if is_dark:
             base_color = QColor(255, 255, 255)
-            normal_alpha = 25  # ~10%
-            hover_alpha = 42   # ~16%
-            press_alpha = 58   # ~22%
+            normal_alpha = 12
+            hover_alpha = 24
+            press_alpha = 36
         else:
-            base_color = QColor(0, 0, 0)
-            normal_alpha = 15  # ~6%
-            hover_alpha = 25   # ~10%
-            press_alpha = 38   # ~15%
+            base_color = QColor(15, 23, 42)
+            normal_alpha = 10
+            hover_alpha = 18
+            press_alpha = 28
             
-        # Interpolate between normal and hover alpha based on progress
         current_alpha = normal_alpha + (hover_alpha - normal_alpha) * self._hover_progress
         if self.isDown():
             current_alpha = press_alpha
             
         base_color.setAlpha(int(current_alpha))
-            
-        painter.setPen(Qt.PenStyle.NoPen)
+        if self.hasFocus():
+            painter.setPen(QPen(parse_css_color(tm.color("focus_ring")), 2.0))
+        else:
+            painter.setPen(QPen(parse_css_color(tm.color("border_subtle")), 1.0))
         painter.setBrush(QBrush(base_color))
-        
-        # Optional subtle glow/shadow at higher hover progress
-        if self._hover_progress > 0.05 and not self.isDown():
-            glow_color = QColor(255, 255, 255, int(15 * self._hover_progress)) if is_dark else QColor(0, 0, 0, int(10 * self._hover_progress))
-            painter.setBrush(glow_color)
-            # Draw slightly larger soft rect behind
-            painter.drawRoundedRect(QRectF(-rect_w/2 - 1, -rect_h/2 - 1, rect_w + 2, rect_h + 2), 7, 7)
-            
-        # Main background
-        painter.setBrush(QBrush(base_color))
-        painter.drawRoundedRect(QRectF(-rect_w/2, -rect_h/2, rect_w, rect_h), 6, 6)
+        painter.drawRoundedRect(QRectF(-rect_w/2, -rect_h/2, rect_w, rect_h), 8, 8)
         
         painter.rotate(self._rotation)
         
-        # Icon styling - thinner and modern
-        icon_color = QColor(tm.color('text_main'))
-        painter.setPen(icon_color)
-        font = self.font()
-        font.setPixelSize(19)  # 18-20px
-        font.setWeight(QFont.Weight.Light)  # Thinner icon look
-        painter.setFont(font)
-        
-        # Adjust Y slightly so icon looks perfectly centered visually
-        painter.drawText(QRectF(-rect_w/2, -rect_h/2 - 2, rect_w, rect_h), Qt.AlignmentFlag.AlignCenter, self._icon_text)
+        # Prefer crisp SVG icon when known or mapped from refresh glyph
+        from ui.icons import ICONS, get_pixmap
+        svg_name = "refresh" if self._icon_text == "↻" else (self._icon_text if self._icon_text in ICONS else None)
+        if svg_name:
+            pm = get_pixmap(svg_name, color=tm.color('text_sub'), size=16)
+            painter.drawPixmap(QRectF(-8, -8, 16, 16).toRect(), pm)
+        else:
+            icon_color = QColor(tm.color('text_main'))
+            painter.setPen(icon_color)
+            font = self.font()
+            font.setPixelSize(16)
+            font.setWeight(QFont.Weight.Normal)
+            painter.setFont(font)
+            painter.drawText(QRectF(-rect_w/2, -rect_h/2 - 1, rect_w, rect_h), Qt.AlignmentFlag.AlignCenter, self._icon_text)
         painter.end()

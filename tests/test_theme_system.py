@@ -232,3 +232,25 @@ def test_settings_manager_theme_storage(tmp_path):
         sm.theme = orig
         sm._repo.close()
         Repository.set_db_path_override(None)
+
+
+def test_tonal_tokens_and_rgba_color_parser(qapp):
+    """Verify Priority 1 tonal tokens exist in both themes and rgba() colors parse for QPainter."""
+    from ui.theme import parse_css_color
+
+    tm = ThemeManager.instance()
+    for mode in ("dark", "light"):
+        tm.set_theme(mode, app=qapp)
+        for token in ("surface_subtle", "border_subtle", "primary_btn_border"):
+            assert tm.color(token, default="") != ""
+
+    translucent = parse_css_color("rgba(15, 23, 42, 0.10)")
+    assert translucent.isValid()
+    assert translucent.red() == 15
+    assert translucent.green() == 23
+    assert translucent.blue() == 42
+    assert 24 <= translucent.alpha() <= 27
+
+    opaque = parse_css_color("#10B981")
+    assert opaque.isValid() and opaque.name().upper() == "#10B981"
+

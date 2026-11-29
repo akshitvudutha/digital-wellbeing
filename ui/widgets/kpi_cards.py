@@ -16,7 +16,7 @@ class KPICard(QFrame):
 
     def _setup_ui(self, title: str):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setContentsMargins(18, 16, 18, 16)
         layout.setSpacing(6)
 
         hdr = QHBoxLayout()
@@ -45,25 +45,25 @@ class KPICard(QFrame):
         tm = ThemeManager.instance()
         self.setStyleSheet(f"""
             QFrame#kpi_card {{
-                background: {tm.color('surface')};
-                border: 1px solid {tm.color('border')};
-                border-radius: 14px;
+                background: {tm.color('card_bg')};
+                border: 1px solid {tm.color('border_subtle')};
+                border-radius: 12px;
             }}
             QFrame#kpi_card:hover {{
                 background: {tm.color('card_hover')};
-                border-color: {tm.color('border_strong')};
+                border-color: {tm.color('border')};
             }}
             QLabel#kpi_title {{
                 color: {tm.color('text_muted')};
                 font-size: 11px;
                 font-weight: 700;
-                letter-spacing: 1px;
+                letter-spacing: 0.9px;
                 text-transform: uppercase;
             }}
             QLabel#kpi_value {{
                 color: {tm.color('text_main')};
                 font-size: 24px;
-                font-weight: 800;
+                font-weight: 700;
                 letter-spacing: -0.5px;
             }}
         """)

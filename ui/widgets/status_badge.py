@@ -94,24 +94,24 @@ class StatusBadge(QFrame):
         """Returns (text_color, bg_color, border_color) for the current variant and theme."""
         if self._variant == "active":
             if is_dark:
-                return "#34D399", "rgba(16, 185, 129, 0.16)", "rgba(16, 185, 129, 0.35)"
-            return "#047857", "rgba(4, 120, 87, 0.12)", "rgba(4, 120, 87, 0.30)"
+                return "#34D399", "rgba(16, 185, 129, 0.12)", "rgba(16, 185, 129, 0.25)"
+            return "#047857", "rgba(4, 120, 87, 0.10)", "rgba(4, 120, 87, 0.24)"
         elif self._variant == "warning":
             if is_dark:
-                return "#FBBF24", "rgba(245, 158, 11, 0.16)", "rgba(245, 158, 11, 0.35)"
-            return "#B45309", "rgba(180, 83, 9, 0.12)", "rgba(180, 83, 9, 0.30)"
+                return "#FBBF24", "rgba(245, 158, 11, 0.12)", "rgba(245, 158, 11, 0.25)"
+            return "#B45309", "rgba(180, 83, 9, 0.10)", "rgba(180, 83, 9, 0.24)"
         elif self._variant == "exceeded":
             if is_dark:
-                return "#F87171", "rgba(239, 68, 68, 0.16)", "rgba(239, 68, 68, 0.35)"
-            return "#B91C1C", "rgba(185, 28, 28, 0.12)", "rgba(185, 28, 28, 0.30)"
+                return "#F87171", "rgba(239, 68, 68, 0.12)", "rgba(239, 68, 68, 0.25)"
+            return "#B91C1C", "rgba(185, 28, 28, 0.10)", "rgba(185, 28, 28, 0.24)"
         elif self._variant == "locked":
             if is_dark:
-                return "#A78BFA", "rgba(139, 92, 246, 0.16)", "rgba(139, 92, 246, 0.35)"
-            return "#6D28D9", "rgba(109, 40, 217, 0.12)", "rgba(109, 40, 217, 0.30)"
+                return "#A78BFA", "rgba(139, 92, 246, 0.12)", "rgba(139, 92, 246, 0.25)"
+            return "#6D28D9", "rgba(109, 40, 217, 0.10)", "rgba(109, 40, 217, 0.24)"
         else:  # neutral
             if is_dark:
-                return "#94A3B8", "rgba(148, 163, 184, 0.12)", "rgba(148, 163, 184, 0.25)"
-            return "#475569", "rgba(71, 85, 105, 0.10)", "rgba(71, 85, 105, 0.22)"
+                return "#94A3B8", "rgba(148, 163, 184, 0.10)", "rgba(148, 163, 184, 0.20)"
+            return "#475569", "rgba(71, 85, 105, 0.08)", "rgba(71, 85, 105, 0.18)"
 
     def _apply_theme(self, is_dark: bool) -> None:
         text_col, bg_col, border_col = self._get_colors(is_dark)
@@ -125,8 +125,8 @@ class StatusBadge(QFrame):
             QLabel#badge_text {{
                 color: {text_col};
                 font-size: 11px;
-                font-weight: 700;
-                letter-spacing: 0.4px;
+                font-weight: 600;
+                letter-spacing: 0.3px;
                 background: transparent;
                 border: none;
             }}
