@@ -19,7 +19,9 @@ from database.models import AppSession
 from database.repository import Repository
 from ui.pages.dashboard import DashboardPage
 from ui.theme import ThemeManager
+from ui.widgets.empty_state import EmptyState
 from ui.widgets.entity_row import EntityRow
+from ui.widgets.hero_card import CategoryProportionBar
 from ui.widgets.stat_card import StatCard
 from ui.widgets.status_badge import StatusBadge
 
@@ -155,3 +157,62 @@ def test_dashboard_theme_switching(repo):
     page._apply_theme(True)
 
     page.close()
+
+
+def test_dashboard_hierarchy_posture_and_category_proportion(repo):
+    """Verify Priority 2 visual hierarchy: featured hero card, posture readiness, no sidebar duplicates, CategoryProportionBar."""
+    now = datetime.now()
+    repo.insert_session(AppSession(
+        process_name="Code.exe",
+        window_title="main.py",
+        start_time=now - timedelta(minutes=40),
+        end_time=now,
+        duration_s=2400.0,
+        category=AppCategory.PROGRAMMING,
+        is_idle=False,
+    ))
+    repo.insert_session(AppSession(
+        process_name="chrome.exe",
+        window_title="Docs",
+        start_time=now - timedelta(minutes=20),
+        end_time=now,
+        duration_s=1200.0,
+        category=AppCategory.BROWSER,
+        is_idle=False,
+    ))
+
+    page = DashboardPage()
+    page.resize(1024, 720)
+    page.show()
+
+    # Screen Time has primary featured emphasis; Active/Idle are compact supporting cards
+    assert page._screen_time_card._featured is True
+    assert page._active_time_card._compact is True
+    assert page._idle_time_card._compact is True
+
+    # Redundant sidebar nav card removed; replaced by Focus Readiness & posture inset
+    assert not hasattr(page, "_ctrl_card")
+    assert page._posture_panel.property("surface") == "subtle"
+    assert page._focus_headline_lbl.text() != ""
+    assert page._posture_shield_val.text() != ""
+    assert page._posture_locker_val.text() != ""
+    assert page._posture_limits_val.text() != ""
+
+    # CategoryProportionBar reflects real colored AppCategory segments (not lowercase-fallback gray)
+    assert isinstance(page._category_bar, CategoryProportionBar)
+    assert not page._category_bar.isHidden()
+    assert len(page._category_bar._segments) >= 2
+    assert any(col.name().lower() == "#6366f1" for _dur, col in page._category_bar._segments)
+    page.close()
+
+
+def test_dashboard_empty_state_widgets_and_no_category_bar(repo):
+    """Verify empty state uses shared EmptyState widgets cleanly and hides empty CategoryProportionBar."""
+    page = DashboardPage()
+    page.show()
+
+    assert page._category_bar.isHidden()
+    assert len(page._apps_card.findChildren(EmptyState)) == 1
+    assert len(page._cats_card.findChildren(EmptyState)) == 1
+    page.close()
+

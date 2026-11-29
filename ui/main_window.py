@@ -7,8 +7,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import Qt, QThread, Signal, QTimer
-from PySide6.QtGui import QIcon, QKeySequence, QPixmap, QShortcut
+from PySide6.QtCore import QRectF, QSize, Qt, QThread, Signal, QTimer
+from PySide6.QtGui import QColor, QIcon, QKeySequence, QPainter, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QLabel, QPushButton,
     QScrollArea, QSizePolicy, QVBoxLayout, QWidget, QMainWindow, QSystemTrayIcon
@@ -30,6 +30,24 @@ from ui.pages.history import HistoryPage
 from ui.pages.sleepguard_page import SleepGuardPage
 from ui.widgets.animated_stacked_widget import AnimatedStackedWidget
 from ui.widgets.countdown_dialog import ShutdownCountdownDialog
+
+
+class _SidebarNavButton(QPushButton):
+    """Sidebar navigation button that renders a crisp left indicator bar when active."""
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        if self.property("active"):
+            from ui.theme import ThemeManager
+
+            painter = QPainter(self)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(ThemeManager.instance().color("accent")))
+            bar_h = min(16.0, max(10.0, self.height() * 0.48))
+            bar_y = (self.height() - bar_h) / 2.0
+            painter.drawRoundedRect(QRectF(2.0, bar_y, 3.0, bar_h), 1.5, 1.5)
+            painter.end()
 
 
 class DataUpdateThread(QThread):
@@ -70,6 +88,7 @@ class MainWindow(QMainWindow):
         self._active_nav_btn: Optional[QPushButton] = None
         self._navigation_history: list[int] = []
         self._active_limit_dialogs = set()
+        self._is_closing = False
         self._setup_ui()
         self._connect_tracker()
         self._setup_shortcuts()
@@ -80,10 +99,12 @@ class MainWindow(QMainWindow):
         # Trigger initial Home page load without blocking UI layout
         QTimer.singleShot(0, self._refresh_current_page)
         QTimer.singleShot(350, self._check_first_run_name_prompt)
+        from utils.win_utils import warm_application_cache_async
+        QTimer.singleShot(600, warm_application_cache_async)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
-        if hasattr(self, "_sm") and not self._sm.name_prompt_completed:
+        if hasattr(self, "_sm") and not getattr(self._sm, "student_onboarding_completed", False) and not self._sm.name_prompt_completed:
             QTimer.singleShot(350, self._check_first_run_name_prompt)
 
     def _check_first_run_name_prompt(self) -> None:
@@ -93,7 +114,7 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "_sm"):
             from settings.manager import SettingsManager
             self._sm = SettingsManager()
-        if self._sm.name_prompt_completed:
+        if getattr(self._sm, "student_onboarding_completed", False) or self._sm.name_prompt_completed:
             return
         if not self.isVisible():
             return
@@ -101,14 +122,14 @@ class MainWindow(QMainWindow):
             return
         self._name_dialog_active = True
         try:
-            from ui.widgets.name_setup_dialog import NameSetupDialog
-            self._name_setup_dlg = NameSetupDialog(parent=self)
-            self._name_setup_dlg.name_configured.connect(self._on_name_configured)
-            self._name_setup_dlg.finished.connect(lambda: setattr(self, "_name_dialog_active", False))
-            self._name_setup_dlg.setWindowModality(Qt.WindowModality.ApplicationModal)
-            self._name_setup_dlg.show()
-            self._name_setup_dlg.raise_()
-            self._name_setup_dlg.activateWindow()
+            from ui.widgets.student_onboarding_dialog import StudentOnboardingDialog
+            self._onboarding_dlg = StudentOnboardingDialog(parent=self)
+            self._onboarding_dlg.onboarding_completed.connect(self._on_name_configured)
+            self._onboarding_dlg.finished.connect(lambda: setattr(self, "_name_dialog_active", False))
+            self._onboarding_dlg.setWindowModality(Qt.WindowModality.ApplicationModal)
+            self._onboarding_dlg.show()
+            self._onboarding_dlg.raise_()
+            self._onboarding_dlg.activateWindow()
         except Exception:
             self._name_dialog_active = False
 
@@ -132,7 +153,7 @@ class MainWindow(QMainWindow):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         from ui.theme import ThemeManager, apply_mica
         apply_mica(int(self.winId()), ThemeManager.instance().is_dark)
-        ThemeManager.instance().theme_changed.connect(lambda is_dark: apply_mica(int(self.winId()), is_dark))
+        ThemeManager.instance().theme_changed.connect(self._on_mica_theme_changed)
 
         root_layout = QHBoxLayout(central_widget)
         root_layout.setContentsMargins(0, 0, 0, 0)
@@ -146,7 +167,7 @@ class MainWindow(QMainWindow):
         self._stack.setObjectName("content_area")
         self._stack.currentChanged.connect(self._refresh_current_page)
 
-        self._dashboard_page = DashboardPage(on_global_refresh=self.refresh_all_pages, navigate_callback=self._navigate)
+        self._dashboard_page = DashboardPage(on_global_refresh=self.refresh_all_pages, navigate_callback=self._navigate, tracker=self._tracker)
         
         from ui.pages.screen_time_details import ScreenTimeDetailsPage
         self._screen_time_details_page = ScreenTimeDetailsPage()
@@ -173,7 +194,13 @@ class MainWindow(QMainWindow):
         self._app_timer_page = AppTimerPage(protection_manager=self._protection_manager)
         self._insights_page = InsightsPage()
         from ui.pages.student_workspace import StudentWorkspacePage
-        self._student_page = StudentWorkspacePage(navigate_to_focus=lambda: self._navigate(2))
+        self._student_page = StudentWorkspacePage(
+            navigate_to_focus=lambda: self._navigate(2),
+            navigate_to_study_workspace=lambda: self._navigate(13),
+        )
+        from ui.pages.study_workspace import StudyWorkspacePage
+        self._study_workspace_page = StudyWorkspacePage()
+        self._study_workspace_page.start_focus_requested.connect(self._open_study_focus_for_subject)
         self._sleepguard_page = SleepGuardPage(sleepguard=self._sleepguard)
         self._history_page = HistoryPage()
         self._settings_page = SettingsPage(tracker=self._tracker, protection_manager=self._protection_manager)
@@ -197,6 +224,7 @@ class MainWindow(QMainWindow):
         self._stack.addWidget(self._screen_time_details_page) # 10: Screen Time Details
         self._stack.addWidget(self._app_details_page)         # 11: App Details
         self._stack.addWidget(self._student_page)             # 12: Student Workspace
+        self._stack.addWidget(self._study_workspace_page)     # 13: Study Workspace
 
         # Wire App Locker lock events to auth dialog
         from protection.app_locker import AppLockerManager
@@ -373,6 +401,14 @@ class MainWindow(QMainWindow):
             if hasattr(self, "_app_locker_mgr"):
                 self._app_locker_mgr.on_auth_canceled()
 
+    def _open_study_focus_for_subject(self, subject_id: int) -> None:
+        self._navigate(12)
+        if hasattr(self._student_page, "switch_to_tab") and hasattr(self._student_page, "_subject_combo"):
+            self._student_page.switch_to_tab(1)
+            idx = self._student_page._subject_combo.findData(subject_id)
+            if idx >= 0:
+                self._student_page._subject_combo.setCurrentIndex(idx)
+
     def _navigate_to_screen_time_details(self, target_date=None) -> None:
         from datetime import date
         if isinstance(target_date, date):
@@ -387,10 +423,12 @@ class MainWindow(QMainWindow):
         self._navigate(11)
 
     def _build_sidebar(self) -> QFrame:
+        from ui.theme import SIDEBAR_WIDTH
+
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(240)
-        
+        sidebar.setFixedWidth(SIDEBAR_WIDTH)
+
         layout = QVBoxLayout(sidebar)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
@@ -398,15 +436,15 @@ class MainWindow(QMainWindow):
         # Brand Header
         logo_widget = QWidget()
         logo_layout = QHBoxLayout(logo_widget)
-        logo_layout.setContentsMargins(20, 28, 20, 20)
-        logo_layout.setSpacing(12)
+        logo_layout.setContentsMargins(16, 20, 16, 14)
+        logo_layout.setSpacing(10)
 
         icon_lbl = QLabel()
         icon_path = Path(__file__).parent.parent / "assets" / "icons" / "app_icon.png"
         pix = QPixmap(str(icon_path))
         if not pix.isNull():
-            icon_lbl.setPixmap(pix.scaled(40, 40, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-        
+            icon_lbl.setPixmap(pix.scaled(32, 32, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+
         brand_col = QVBoxLayout()
         brand_col.setSpacing(1)
         self._logo_lbl = QLabel("NOTCH")
@@ -427,13 +465,14 @@ class MainWindow(QMainWindow):
         self._separator.setMaximumHeight(1)
         layout.addWidget(self._separator)
 
-        # Navigation Rail Items (Scrollable)
+        # Navigation Rail Items (Vertical scroll only; prevent accidental horizontal scrollbar)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         nav_container = QWidget()
         nav_layout = QVBoxLayout(nav_container)
-        nav_layout.setContentsMargins(0, 8, 0, 8)
+        nav_layout.setContentsMargins(0, 10, 0, 10)
         nav_layout.setSpacing(2)
         scroll.setWidget(nav_container)
         layout.addWidget(scroll, 1)
@@ -446,10 +485,11 @@ class MainWindow(QMainWindow):
             return lbl
 
         def _make_nav_btn(text: str, icon_name: str, page_idx: int) -> QPushButton:
-            btn = QPushButton(f"  {text}")
+            btn = _SidebarNavButton(f"  {text}")
             btn.setProperty("icon_name", icon_name)
             btn.setProperty("page_idx", page_idx)
-            btn.setIcon(get_icon(icon_name, size=18))
+            btn.setIconSize(QSize(16, 16))
+            btn.setIcon(get_icon(icon_name, size=16))
             btn.setObjectName("nav_btn")
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setFocusPolicy(Qt.FocusPolicy.TabFocus)
@@ -466,7 +506,7 @@ class MainWindow(QMainWindow):
         nav_layout.addWidget(self._insights_btn)
 
         # ── CONTROL Section ─────────────────────────────
-        nav_layout.addSpacing(10)
+        nav_layout.addSpacing(12)
         nav_layout.addWidget(_make_section_hdr("CONTROL"))
         self._focus_btn = _make_nav_btn("Focus", "focus", 2)
         self._timer_btn = _make_nav_btn("App Timer", "clock", 4)
@@ -477,17 +517,24 @@ class MainWindow(QMainWindow):
         nav_layout.addWidget(self._locker_btn)
         nav_layout.addWidget(self._sleepguard_btn)
 
-        nav_layout.addSpacing(10)
+        nav_layout.addSpacing(12)
         nav_layout.addWidget(_make_section_hdr("STUDY"))
-        self._student_btn = _make_nav_btn("Student Workspace", "brain", 12)
+        self._student_btn = _make_nav_btn("Student Space", "brain", 12)
+        self._study_workspace_btn = _make_nav_btn("Study Workspace", "book", 13)
         nav_layout.addWidget(self._student_btn)
+        nav_layout.addWidget(self._study_workspace_btn)
 
         nav_layout.addStretch()
+
+        self._footer_separator = QFrame()
+        self._footer_separator.setFrameShape(QFrame.Shape.HLine)
+        self._footer_separator.setMaximumHeight(1)
+        layout.addWidget(self._footer_separator)
 
         # ── SYSTEM Section (Footer Pinned) ──────────────
         footer_widget = QWidget()
         footer_layout = QVBoxLayout(footer_widget)
-        footer_layout.setContentsMargins(0, 4, 0, 16)
+        footer_layout.setContentsMargins(0, 8, 0, 14)
         footer_layout.setSpacing(2)
         footer_layout.addWidget(_make_section_hdr("SYSTEM"))
 
@@ -513,6 +560,7 @@ class MainWindow(QMainWindow):
             8: self._settings_btn,
             9: self._debug_btn,
             12: self._student_btn,
+            13: self._study_workspace_btn,
         }
 
         # Compatible list of nav buttons
@@ -525,6 +573,7 @@ class MainWindow(QMainWindow):
             self._insights_btn,
             self._sleepguard_btn,
             self._student_btn,
+            self._study_workspace_btn,
             self._debug_btn,
             self._settings_btn,
         ]
@@ -538,35 +587,34 @@ class MainWindow(QMainWindow):
         from ui.theme import ThemeManager
         tm = ThemeManager.instance()
         
-        sidebar_bg = "rgba(10, 13, 18, 0.75)" if tm.is_dark else "rgba(241, 245, 249, 0.75)"
-        hover_bg = "rgba(255, 255, 255, 0.04)" if tm.is_dark else "rgba(0, 0, 0, 0.04)"
-        active_bg = "rgba(16, 185, 129, 0.12)" if tm.is_dark else "rgba(5, 150, 105, 0.10)"
-        active_border = "rgba(16, 185, 129, 0.28)" if tm.is_dark else "rgba(5, 150, 105, 0.25)"
-        active_color = tm.color('accent')
+        sidebar_bg = tm.color('sidebar_bg')
+        hover_bg = tm.color('surface_hover')
+        active_bg = "rgba(16, 185, 129, 0.10)" if tm.is_dark else "rgba(4, 120, 87, 0.08)"
+        active_color = tm.color('text_main')
         
         self._sidebar.setStyleSheet(f"""
             QFrame#sidebar {{
                 background: {sidebar_bg};
-                border-right: 1px solid {tm.color('border')};
+                border-right: 1px solid {tm.color('border_subtle')};
             }}
             QLabel#nav_section_header {{
                 font-size: 10px;
                 font-weight: 700;
                 color: {tm.color('text_muted')};
-                letter-spacing: 1.5px;
+                letter-spacing: 1.3px;
                 text-transform: uppercase;
-                margin: 8px 18px 4px 18px;
+                margin: 6px 16px 3px 16px;
             }}
             QPushButton#nav_btn {{
                 background: transparent;
                 color: {tm.color('text_sub')};
                 border: 1px solid transparent;
-                border-radius: 9px;
-                padding: 9px 14px;
+                border-radius: 8px;
+                padding: 8px 12px 8px 14px;
                 text-align: left;
                 font-size: 13px;
-                font-weight: 600;
-                margin: 1px 12px;
+                font-weight: 500;
+                margin: 1px 10px;
             }}
             QPushButton#nav_btn:hover {{
                 background: {hover_bg};
@@ -576,8 +624,8 @@ class MainWindow(QMainWindow):
             QPushButton#nav_btn[active="true"] {{
                 background: {active_bg};
                 color: {active_color};
-                font-weight: 700;
-                border: 1px solid {active_border};
+                font-weight: 600;
+                border: 1px solid transparent;
             }}
             QPushButton#nav_btn:focus {{
                 border: 2px solid {tm.color('focus_ring')};
@@ -587,9 +635,11 @@ class MainWindow(QMainWindow):
             }}
         """)
         
-        self._logo_lbl.setStyleSheet(f"font-size: 17px; font-weight: 800; color: {tm.color('text_main')}; letter-spacing: -0.3px;")
-        self._subtitle_lbl.setStyleSheet(f"font-size: 10px; font-weight: 700; color: {active_color}; letter-spacing: 1.2px;")
-        self._separator.setStyleSheet(f"background: {tm.color('border')}; margin: 0 16px;")
+        self._logo_lbl.setStyleSheet(f"font-size: 15px; font-weight: 700; color: {tm.color('text_main')}; letter-spacing: -0.3px;")
+        self._subtitle_lbl.setStyleSheet(f"font-size: 10px; font-weight: 600; color: {tm.color('text_muted')}; letter-spacing: 1.1px;")
+        self._separator.setStyleSheet(f"background: {tm.color('border_subtle')}; margin: 0 14px;")
+        if hasattr(self, "_footer_separator"):
+            self._footer_separator.setStyleSheet(f"background: {tm.color('border_subtle')}; margin: 0 14px;")
         
         central = self.centralWidget()
         if central:
@@ -599,6 +649,7 @@ class MainWindow(QMainWindow):
         if self._active_nav_btn:
             self._active_nav_btn.style().unpolish(self._active_nav_btn)
             self._active_nav_btn.style().polish(self._active_nav_btn)
+            self._active_nav_btn.update()
 
         self._update_sidebar_icons()
 
@@ -616,7 +667,7 @@ class MainWindow(QMainWindow):
                 continue
             is_active = (btn == self._active_nav_btn)
             icon_col = active_color if is_active else normal_color
-            btn.setIcon(get_icon(icon_name, color=icon_col, size=18))
+            btn.setIcon(get_icon(icon_name, color=icon_col, size=16))
 
     def _navigate(self, page_idx: int) -> None:
         curr_idx = self._stack.currentIndex()
@@ -634,6 +685,7 @@ class MainWindow(QMainWindow):
             self._active_nav_btn.setProperty("active", False)
             self._active_nav_btn.style().unpolish(self._active_nav_btn)
             self._active_nav_btn.style().polish(self._active_nav_btn)
+            self._active_nav_btn.update()
 
         # Highlight sidebar button via mapping
         target_btn = getattr(self, "_page_to_nav_btn", {}).get(page_idx)
@@ -641,6 +693,7 @@ class MainWindow(QMainWindow):
             target_btn.setProperty("active", True)
             target_btn.style().unpolish(target_btn)
             target_btn.style().polish(target_btn)
+            target_btn.update()
             self._active_nav_btn = target_btn
 
         self._update_sidebar_icons()
@@ -654,12 +707,14 @@ class MainWindow(QMainWindow):
                 self._active_nav_btn.setProperty("active", False)
                 self._active_nav_btn.style().unpolish(self._active_nav_btn)
                 self._active_nav_btn.style().polish(self._active_nav_btn)
+                self._active_nav_btn.update()
 
             target_btn = getattr(self, "_page_to_nav_btn", {}).get(prev_idx)
             if target_btn:
                 target_btn.setProperty("active", True)
                 target_btn.style().unpolish(target_btn)
                 target_btn.style().polish(target_btn)
+                target_btn.update()
                 self._active_nav_btn = target_btn
 
             self._update_sidebar_icons()
@@ -794,7 +849,18 @@ class MainWindow(QMainWindow):
 
         self._active_limit_dialogs.discard(key)
 
+    def _on_mica_theme_changed(self, is_dark: bool) -> None:
+        if getattr(self, "_is_closing", False):
+            return
+        try:
+            from ui.theme import apply_mica
+            apply_mica(int(self.winId()), is_dark)
+        except RuntimeError:
+            pass
+
     def _refresh_current_page(self, index: int = -1) -> None:
+        if getattr(self, "_is_closing", False):
+            return
         if index == -1:
             index = self._stack.currentIndex()
         if index < 0 or index >= self._stack.count():
@@ -808,14 +874,37 @@ class MainWindow(QMainWindow):
         # Let Qt paint the newly selected page before its synchronous data refresh.
         # Skip stale callbacks when the user navigates again before this runs.
         def refresh_if_still_current() -> None:
-            if index == self._stack.currentIndex() and self._stack.widget(index) is page:
-                refresh()
+            if getattr(self, "_is_closing", False):
+                return
+            try:
+                if index == self._stack.currentIndex() and self._stack.widget(index) is page:
+                    refresh()
+            except RuntimeError:
+                return
 
         QTimer.singleShot(0, refresh_if_still_current)
 
     def _connect_tracker(self) -> None:
         self._data_thread = DataUpdateThread(self._tracker, self)
         self._data_thread.data_changed.connect(self._refresh_current_page)
+
+    def cleanup_on_exit(self) -> None:
+        """Release handles, timers, and global signal connections before destruction."""
+        self._is_closing = True
+        try:
+            from ui.theme import ThemeManager
+            tm = ThemeManager.instance()
+            for slot in (self._on_mica_theme_changed, self._apply_theme):
+                try:
+                    tm.theme_changed.disconnect(slot)
+                except (RuntimeError, TypeError):
+                    pass
+        except Exception:
+            pass
+        if hasattr(self, "_study_workspace_page") and self._study_workspace_page:
+            self._study_workspace_page.cleanup_handles()
+        if getattr(self, "_owns_sleepguard", False) and hasattr(self, "_sleepguard") and self._sleepguard:
+            self._sleepguard.stop()
 
     def closeEvent(self, event) -> None:
         from settings.manager import SettingsManager
@@ -824,8 +913,7 @@ class MainWindow(QMainWindow):
             event.ignore()
             self.hide()
         else:
-            if self._owns_sleepguard and hasattr(self, "_sleepguard") and self._sleepguard:
-                self._sleepguard.stop()
+            self.cleanup_on_exit()
             try:
                 from protection.website_blocker import WebsiteBlocker
                 WebsiteBlocker().unblock_all()

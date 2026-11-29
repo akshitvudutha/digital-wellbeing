@@ -1,29 +1,36 @@
 """
-ui/pages/dashboard.py — Redesigned Modern Dashboard Page for Notch.
-Features disciplined 8px spacing, cohesive hierarchy, and integration with the
-Batch 2 Shared Component Library (StatCard, StatusBadge, EntityRow).
+ui/pages/dashboard.py — Redesigned Home Dashboard for Notch.
+Uses the global Notch design system (PageHeader/SectionHeader, StatCard hierarchy,
+EmptyState, StatusBadge, EntityRow, and CategoryProportionBar) with clear asymmetric
+visual weight between Screen Time, Focus Readiness, Top Applications, and Categories.
 """
 
 from __future__ import annotations
 
+import json
 from datetime import date, datetime
 from typing import Callable, Optional
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import Qt, QSize, QTimer, Signal
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea,
-    QSizePolicy, QVBoxLayout, QWidget,
+    QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from analytics.engine import AnalyticsEngine
-from ui.theme import ThemeManager
+from core.constants import CATEGORY_COLORS, CATEGORY_ICONS, AppCategory
+from ui.icons import get_icon, get_pixmap
+from ui.theme import PAGE_MARGIN_H, PAGE_MARGIN_V, SPACE_LG, ThemeManager
+from ui.widgets.empty_state import EmptyState
+from ui.widgets.entity_row import EntityRow
+from ui.widgets.fluent import IconButton
+from ui.widgets.hero_card import CategoryProportionBar
+from ui.widgets.page_header import SectionHeader, create_page_scroll_area
 from ui.widgets.stat_card import StatCard
 from ui.widgets.status_badge import StatusBadge
-from ui.widgets.entity_row import EntityRow
 
 
 class DashboardPage(QWidget):
-    """Modern visual Dashboard for Digital Wellbeing."""
+    """Executive Home Dashboard for Digital Wellbeing."""
 
     request_screen_time_details = Signal()
     request_focus_session = Signal()
@@ -34,11 +41,13 @@ class DashboardPage(QWidget):
         self,
         on_global_refresh: Optional[Callable[[], None]] = None,
         navigate_callback: Optional[Callable[[int], None]] = None,
+        tracker=None,
         parent=None,
     ) -> None:
         super().__init__(parent)
         self._on_global_refresh = on_global_refresh
         self._navigate = navigate_callback
+        self._tracker = tracker
         self._engine = AnalyticsEngine()
         self._setup_ui()
         self._refresh()
@@ -53,327 +62,239 @@ class DashboardPage(QWidget):
 
     def _setup_ui(self) -> None:
         main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(32, 24, 32, 24)
-        main_layout.setSpacing(16)
+        main_layout.setContentsMargins(PAGE_MARGIN_H, PAGE_MARGIN_V, PAGE_MARGIN_H, PAGE_MARGIN_V)
+        main_layout.setSpacing(SPACE_LG)
 
         # ── 1. Header Row ─────────────────────────────────────────────────────
         header = QHBoxLayout()
-        header.setSpacing(16)
+        header.setSpacing(SPACE_LG)
 
         title_box = QVBoxLayout()
-        title_box.setSpacing(2)
+        title_box.setSpacing(3)
 
         self._greeting_label = QLabel("Good morning")
         self._greeting_label.setObjectName("dashboard_greeting")
+        self._greeting_label.setProperty("role", "page_title")
+
         self._context_label = QLabel("")
         self._context_label.setObjectName("dashboard_context")
+        self._context_label.setProperty("role", "page_subtitle")
+        self._context_label.setWordWrap(True)
+        self._context_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+
         self._date_label = QLabel("")
         self._date_label.setObjectName("dashboard_date")
+        self._date_label.setProperty("role", "muted")
 
         title_box.addWidget(self._greeting_label)
         title_box.addWidget(self._context_label)
         title_box.addWidget(self._date_label)
-        header.addLayout(title_box)
+        header.addLayout(title_box, 1)
 
-        header.addStretch()
+        header_actions = QHBoxLayout()
+        header_actions.setSpacing(10)
+        header_actions.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
-        from ui.widgets.fluent import IconButton
+        self._tracking_badge = StatusBadge("TRACKING ACTIVE", variant="active", show_dot=True)
+        self._tracking_badge.setToolTip("Real-time background screen time tracking status")
+        header_actions.addWidget(self._tracking_badge)
+
         self._refresh_btn = IconButton("↻")
         self._refresh_btn.setToolTip("Refresh Data")
+        self._refresh_btn.setAccessibleName("Refresh dashboard data")
         self._is_refreshing = False
         self._refresh_btn.clicked.connect(self._trigger_refresh)
-        header.addWidget(self._refresh_btn, alignment=Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)
+        header_actions.addWidget(self._refresh_btn)
 
+        header.addLayout(header_actions)
         main_layout.addLayout(header)
 
-        # ── 2. Scrollable Body Area ───────────────────────────────────────────
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
-
-        inner = QWidget()
-        inner.setStyleSheet("background: transparent;")
-        self._inner_layout = QVBoxLayout(inner)
-        self._inner_layout.setContentsMargins(0, 0, 0, 0)
-        self._inner_layout.setSpacing(16)
-        scroll.setWidget(inner)
+        # ── 2. Scrollable Content Body ────────────────────────────────────────
+        scroll, _inner, self._inner_layout = create_page_scroll_area(
+            margins=(0, 0, 0, 0),
+            spacing=SPACE_LG,
+            parent=self,
+        )
         main_layout.addWidget(scroll, 1)
 
-        # ── 3. Overview Metrics Row (StatCards) ────────────────────────────────
-        overview_row = QHBoxLayout()
-        overview_row.setSpacing(16)
+        # ── 3. Band 1: Asymmetric Overview Hero (Screen Time 3 : Focus Readiness 2)
+        hero_grid = QHBoxLayout()
+        hero_grid.setSpacing(SPACE_LG)
+
+        # Left (stretch=3): Prominent Screen Time Hero + Compact Engagement Breakdown
+        metrics_col = QVBoxLayout()
+        metrics_col.setSpacing(12)
 
         self._screen_time_card = StatCard(
             label="Today's Screen Time",
-            value="0h 0m",
+            value="0s",
             icon="clock",
             accent_color_key="accent",
             subtext="Click to view full breakdown",
+            featured=True,
         )
         self._screen_time_card.setCursor(Qt.CursorShape.PointingHandCursor)
         self._screen_time_card.card_clicked.connect(self.request_screen_time_details.emit)
+        metrics_col.addWidget(self._screen_time_card)
+
+        sub_metrics_row = QHBoxLayout()
+        sub_metrics_row.setSpacing(12)
 
         self._active_time_card = StatCard(
             label="Active Time",
-            value="0h 0m",
+            value="0s",
             icon="usage",
             accent_color_key="accent",
-            subtext="Intentional computer activity",
+            subtext="0% of total session time",
+            compact=True,
         )
-
         self._idle_time_card = StatCard(
             label="Idle Time",
-            value="0h 0m",
+            value="0s",
             icon="hourglass",
             accent_color_key="accent_amber",
-            subtext="Inactivity detected",
+            subtext="0% of total session time",
+            compact=True,
         )
+        sub_metrics_row.addWidget(self._active_time_card)
+        sub_metrics_row.addWidget(self._idle_time_card)
+        metrics_col.addLayout(sub_metrics_row)
 
-        overview_row.addWidget(self._screen_time_card)
-        overview_row.addWidget(self._active_time_card)
-        overview_row.addWidget(self._idle_time_card)
-        self._inner_layout.addLayout(overview_row)
+        hero_grid.addLayout(metrics_col, stretch=3)
 
-        # ── 4. Main Content Grid (Two Columns: 5 : 3) ─────────────────────────
-        content_grid = QHBoxLayout()
-        content_grid.setSpacing(16)
-
-        # ── Left Column: Top Applications & Categories ─────────────
-        left_col = QVBoxLayout()
-        left_col.setSpacing(16)
-
-        # Top Applications Card
-        self._apps_card = QFrame()
-        self._apps_card.setObjectName("v2_card")
-        apps_layout = QVBoxLayout(self._apps_card)
-        apps_layout.setContentsMargins(20, 18, 20, 18)
-        apps_layout.setSpacing(12)
-
-        apps_hdr = QHBoxLayout()
-        lbl_apps = QLabel("TOP APPLICATIONS")
-        lbl_apps.setObjectName("card_section_title")
-        apps_hdr.addWidget(lbl_apps)
-        apps_hdr.addStretch()
-        apps_layout.addLayout(apps_hdr)
-
-        self._apps_container = QVBoxLayout()
-        self._apps_container.setSpacing(6)
-        apps_layout.addLayout(self._apps_container)
-        left_col.addWidget(self._apps_card)
-
-        # Most Used Categories Card
-        self._cats_card = QFrame()
-        self._cats_card.setObjectName("v2_card")
-        cats_layout = QVBoxLayout(self._cats_card)
-        cats_layout.setContentsMargins(20, 18, 20, 18)
-        cats_layout.setSpacing(12)
-
-        cats_hdr = QHBoxLayout()
-        lbl_cats = QLabel("MOST USED CATEGORIES")
-        lbl_cats.setObjectName("card_section_title")
-        cats_hdr.addWidget(lbl_cats)
-        cats_hdr.addStretch()
-        cats_layout.addLayout(cats_hdr)
-
-        self._cats_container = QVBoxLayout()
-        self._cats_container.setSpacing(6)
-        cats_layout.addLayout(self._cats_container)
-        left_col.addWidget(self._cats_card)
-
-        content_grid.addLayout(left_col, stretch=5)
-
-        # ── Right Column: Focus Cockpit & Wellbeing Controls ───────
-        right_col = QVBoxLayout()
-        right_col.setSpacing(16)
-
-        # Focus Session Cockpit Card
+        # Right (stretch=2): Focus Readiness & Daily Wellbeing Status
         self._focus_card = QFrame()
         self._focus_card.setObjectName("v2_card")
         focus_layout = QVBoxLayout(self._focus_card)
         focus_layout.setContentsMargins(20, 18, 20, 18)
-        focus_layout.setSpacing(12)
+        focus_layout.setSpacing(10)
 
         focus_hdr = QHBoxLayout()
-        lbl_focus = QLabel("FOCUS SESSION")
-        lbl_focus.setObjectName("card_section_title")
+        focus_hdr.setSpacing(8)
+        self._focus_hdr = SectionHeader("Focus Readiness")
         self._focus_badge = StatusBadge("STANDBY", variant="neutral")
-        focus_hdr.addWidget(lbl_focus)
-        focus_hdr.addStretch()
+        focus_hdr.addWidget(self._focus_hdr, 1)
         focus_hdr.addWidget(self._focus_badge)
         focus_layout.addLayout(focus_hdr)
 
+        self._focus_headline_lbl = QLabel("Ready for deep focus")
+        self._focus_headline_lbl.setObjectName("dashboard_focus_headline")
+        focus_layout.addWidget(self._focus_headline_lbl)
+
         self._focus_status_lbl = QLabel("No session active. Ready to eliminate distractions.")
-        self._focus_status_lbl.setObjectName("card_desc")
+        self._focus_status_lbl.setProperty("role", "muted")
         self._focus_status_lbl.setWordWrap(True)
         focus_layout.addWidget(self._focus_status_lbl)
 
-        focus_btn_row = QHBoxLayout()
-        self._start_focus_btn = QPushButton("▶  Start Focus Session")
+        # Read-only wellbeing posture summary (tonal inset, no duplicate sidebar links)
+        self._posture_panel = QFrame()
+        self._posture_panel.setObjectName("dashboard_posture_inset")
+        self._posture_panel.setProperty("surface", "subtle")
+        posture_layout = QVBoxLayout(self._posture_panel)
+        posture_layout.setContentsMargins(12, 10, 12, 10)
+        posture_layout.setSpacing(6)
+
+        self._posture_shield_val = self._add_posture_row(posture_layout, "Focus Shield")
+        self._posture_locker_val = self._add_posture_row(posture_layout, "App Locker")
+        self._posture_limits_val = self._add_posture_row(posture_layout, "Limits & SleepGuard")
+        focus_layout.addWidget(self._posture_panel)
+
+        focus_layout.addStretch(1)
+
+        self._start_focus_btn = QPushButton("Start Focus Session")
         self._start_focus_btn.setObjectName("btn_primary")
         self._start_focus_btn.setProperty("primary", True)
-        self._start_focus_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._start_focus_btn.setProperty("variant", "primary")
+        self._start_focus_btn.setProperty("mouse_focus_clears", True)
         self._start_focus_btn.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        self._start_focus_btn.setMinimumHeight(40)
+        self._start_focus_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._start_focus_btn.setIconSize(QSize(14, 14))
+        self._start_focus_btn.setMinimumHeight(38)
         self._start_focus_btn.clicked.connect(self.request_focus_session.emit)
-        focus_btn_row.addWidget(self._start_focus_btn)
-        focus_layout.addLayout(focus_btn_row)
+        focus_layout.addWidget(self._start_focus_btn)
 
-        right_col.addWidget(self._focus_card)
+        hero_grid.addWidget(self._focus_card, stretch=2)
+        self._inner_layout.addLayout(hero_grid)
 
-        # Wellbeing Controls Card
-        self._ctrl_card = QFrame()
-        self._ctrl_card.setObjectName("v2_card")
-        ctrl_layout = QVBoxLayout(self._ctrl_card)
-        ctrl_layout.setContentsMargins(20, 18, 20, 18)
-        ctrl_layout.setSpacing(12)
+        # ── 4. Band 2: Top Applications & Category Allocation (Side-by-Side) ─
+        breakdown_grid = QHBoxLayout()
+        breakdown_grid.setSpacing(SPACE_LG)
 
-        ctrl_hdr = QHBoxLayout()
-        lbl_ctrl = QLabel("WELLBEING CONTROLS")
-        lbl_ctrl.setObjectName("card_section_title")
-        ctrl_hdr.addWidget(lbl_ctrl)
-        ctrl_hdr.addStretch()
-        ctrl_layout.addLayout(ctrl_hdr)
+        # Left (stretch=5): Top Applications
+        self._apps_card = QFrame()
+        self._apps_card.setObjectName("v2_card")
+        apps_layout = QVBoxLayout(self._apps_card)
+        apps_layout.setContentsMargins(20, 18, 20, 18)
+        apps_layout.setSpacing(10)
 
-        # Controls list
-        ctrl_list = QVBoxLayout()
-        ctrl_list.setSpacing(6)
+        self._apps_hdr = SectionHeader("Top Applications", action_text="Full breakdown →")
+        self._apps_hdr.action_clicked.connect(self.request_screen_time_details.emit)
+        apps_layout.addWidget(self._apps_hdr)
 
-        # 1. App Timers Row
-        self._row_timers = EntityRow(
-            primary_text="App Timers",
-            secondary_text="Daily limits & cooldowns",
-            icon="clock",
-            entity_id="app_timers",
-        )
-        btn_view_timers = QPushButton("View")
-        btn_view_timers.setObjectName("ctrl_action_btn")
-        btn_view_timers.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_view_timers.clicked.connect(lambda: self._nav_to(4))
-        self._row_timers.add_action(btn_view_timers)
-        self._row_timers.clicked.connect(lambda _: self._nav_to(4))
-        ctrl_list.addWidget(self._row_timers)
+        self._apps_container = QVBoxLayout()
+        self._apps_container.setContentsMargins(0, 0, 0, 0)
+        self._apps_container.setSpacing(4)
+        apps_layout.addLayout(self._apps_container)
+        apps_layout.addStretch(1)
+        breakdown_grid.addWidget(self._apps_card, stretch=5)
 
-        # 2. App Locker Row
-        self._row_locker = EntityRow(
-            primary_text="App Locker",
-            secondary_text="PIN protection & restrict apps",
-            icon="lock",
-            entity_id="app_locker",
-        )
-        btn_view_locker = QPushButton("Configure")
-        btn_view_locker.setObjectName("ctrl_action_btn")
-        btn_view_locker.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_view_locker.clicked.connect(lambda: self._nav_to(3))
-        self._row_locker.add_action(btn_view_locker)
-        self._row_locker.clicked.connect(lambda _: self._nav_to(3))
-        ctrl_list.addWidget(self._row_locker)
+        # Right (stretch=4): Category Allocation
+        self._cats_card = QFrame()
+        self._cats_card.setObjectName("v2_card")
+        cats_layout = QVBoxLayout(self._cats_card)
+        cats_layout.setContentsMargins(20, 18, 20, 18)
+        cats_layout.setSpacing(10)
 
-        # 3. SleepGuard Row
-        self._row_sleep = EntityRow(
-            primary_text="SleepGuard",
-            secondary_text="Inactivity power management",
-            icon="sleepguard",
-            entity_id="sleepguard",
-        )
-        btn_view_sleep = QPushButton("Status")
-        btn_view_sleep.setObjectName("ctrl_action_btn")
-        btn_view_sleep.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_view_sleep.clicked.connect(lambda: self._nav_to(6))
-        self._row_sleep.add_action(btn_view_sleep)
-        self._row_sleep.clicked.connect(lambda _: self._nav_to(6))
-        ctrl_list.addWidget(self._row_sleep)
+        self._cats_hdr = SectionHeader("Category Allocation")
+        cats_layout.addWidget(self._cats_hdr)
 
-        ctrl_layout.addLayout(ctrl_list)
-        right_col.addWidget(self._ctrl_card)
-        right_col.addStretch()
+        self._category_bar = CategoryProportionBar(self._cats_card)
+        self._category_bar.setFixedHeight(8)
+        self._category_bar.hide()
+        cats_layout.addWidget(self._category_bar)
 
-        content_grid.addLayout(right_col, stretch=3)
-        self._inner_layout.addLayout(content_grid)
-        self._inner_layout.addStretch()
+        self._cats_container = QVBoxLayout()
+        self._cats_container.setContentsMargins(0, 0, 0, 0)
+        self._cats_container.setSpacing(4)
+        cats_layout.addLayout(self._cats_container)
+        cats_layout.addStretch(1)
+        breakdown_grid.addWidget(self._cats_card, stretch=4)
+
+        self._inner_layout.addLayout(breakdown_grid)
+        self._inner_layout.addStretch(1)
+
+    @staticmethod
+    def _add_posture_row(parent_layout: QVBoxLayout, label: str) -> QLabel:
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        key_lbl = QLabel(label)
+        key_lbl.setProperty("role", "muted")
+        val_lbl = QLabel("—")
+        val_lbl.setObjectName("dashboard_posture_val")
+        val_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(key_lbl)
+        row.addStretch()
+        row.addWidget(val_lbl)
+        parent_layout.addLayout(row)
+        return val_lbl
 
     def _apply_theme(self, is_dark: bool) -> None:
         tm = ThemeManager.instance()
-
-        card_bg = tm.color("card_bg")
-        border_col = tm.color("border")
-        text_main = tm.color("text_main")
-        text_sub = tm.color("text_sub")
-        text_muted = tm.color("text_muted")
-        accent = tm.color("accent")
-        accent_hover = tm.color("accent_hover")
-        focus_ring = tm.color("focus_ring")
-
+        self._start_focus_btn.setIcon(get_icon("play", color="#FFFFFF", size=13))
         self.setStyleSheet(f"""
-            QLabel#dashboard_greeting {{
-                font-size: 26px;
-                font-weight: 800;
-                color: {text_main};
-                letter-spacing: -0.5px;
-            }}
-            QLabel#dashboard_context {{
-                font-size: 13.5px;
-                font-weight: 500;
-                color: {text_sub};
-                margin-top: 1px;
-                margin-bottom: 2px;
-            }}
-            QLabel#dashboard_date {{
-                font-size: 12px;
-                font-weight: 500;
-                color: {text_muted};
-            }}
-            QLabel#card_section_title {{
-                color: {text_muted};
-                font-size: 11px;
+            QLabel#dashboard_focus_headline {{
+                font-size: 20px;
                 font-weight: 700;
-                letter-spacing: 1.2px;
-                text-transform: uppercase;
+                color: {tm.color('text_main')};
+                letter-spacing: -0.3px;
+                background: transparent;
             }}
-            QLabel#card_desc {{
-                color: {text_sub};
-                font-size: 13px;
-                line-height: 1.4;
-            }}
-            QFrame#v2_card {{
-                background-color: {card_bg};
-                border: 1px solid {border_col};
-                border-radius: 12px;
-            }}
-            QPushButton#ctrl_action_btn {{
-                background-color: {tm.color('surface_secondary')};
-                color: {text_sub};
-                border: 1px solid {border_col};
-                border-radius: 6px;
+            QLabel#dashboard_posture_val {{
                 font-size: 12px;
                 font-weight: 600;
-                padding: 5px 14px;
-            }}
-            QPushButton#ctrl_action_btn:hover {{
-                background-color: {tm.color('surface_hover')};
-                color: {text_main};
-                border-color: {tm.color('border_strong')};
-            }}
-            QPushButton#ctrl_action_btn:focus {{
-                border: 2px solid {focus_ring};
-            }}
-        """)
-
-        self._start_focus_btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {accent};
-                color: #FFFFFF;
-                border: 1px solid transparent;
-                border-radius: 8px;
-                font-size: 13px;
-                font-weight: 700;
-                padding: 9px 17px;
-            }}
-            QPushButton:hover {{
-                background-color: {accent_hover};
-            }}
-            QPushButton:focus {{
-                border: 2px solid {focus_ring};
+                color: {tm.color('text_main')};
+                background: transparent;
             }}
         """)
 
@@ -475,6 +396,57 @@ class DashboardPage(QWidget):
 
         return greeting, context
 
+    @staticmethod
+    def _clear_container(layout: QVBoxLayout) -> None:
+        while layout.count():
+            item = layout.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.hide()
+                w.setParent(None)
+                w.deleteLater()
+
+    def _read_wellbeing_posture(self, fm) -> tuple[str, str, str]:
+        """Read current shield/locker/limit posture directly without spinning up background services."""
+        mode_name = fm.current_mode.replace("_", " ").title() if hasattr(fm, "current_mode") else "Custom"
+        sites_count = len(getattr(fm, "current_mode_websites", []) or [])
+        strict_flag = "Strict PIN" if getattr(fm, "is_strict", False) else "Standard"
+        shield_str = f"{mode_name} · {sites_count} {'site' if sites_count == 1 else 'sites'} ({strict_flag})"
+
+        repo = self._engine._repo
+        try:
+            locker_on = repo.get_setting("app_locker_enabled") == "true"
+            locked_count = len(repo.get_locked_apps())
+            locker_str = f"Armed · {locked_count} {'app' if locked_count == 1 else 'apps'}" if locker_on else (
+                f"Off · {locked_count} queued" if locked_count else "Off"
+            )
+        except Exception:
+            locker_str = "Off"
+
+        try:
+            raw_app_limits = json.loads(repo.get_setting("app_limits") or "{}")
+            app_limit_n = sum(1 for v in raw_app_limits.values() if isinstance(v, dict) and v.get("limit_seconds", 0) > 0)
+            raw_web_limits = json.loads(repo.get_setting("website_limits") or "{}")
+            web_limit_n = sum(
+                1 for dom_map in raw_web_limits.values() if isinstance(dom_map, dict)
+                for r in dom_map.values() if isinstance(r, dict) and r.get("limit_seconds", 0) > 0
+            )
+            budgets_n = len(repo.get_active_budgets())
+            limits_total = app_limit_n + web_limit_n + budgets_n
+        except Exception:
+            limits_total = 0
+
+        try:
+            from settings.manager import SettingsManager
+            sm = SettingsManager()
+            sg_str = f"SleepGuard {sm.idle_timeout_minutes}m" if sm.sleepguard_enabled else "SleepGuard Off"
+        except Exception:
+            sg_str = "SleepGuard Ready"
+
+        limits_word = f"{limits_total} {'limit' if limits_total == 1 else 'limits'}" if limits_total else "No limits"
+        limits_sg_str = f"{limits_word} · {sg_str}"
+        return shield_str, locker_str, limits_sg_str
+
     def _refresh(self) -> None:
         now = datetime.now()
         from settings.manager import SettingsManager
@@ -490,9 +462,7 @@ class DashboardPage(QWidget):
         )
         self._greeting_label.setText(greeting)
         self._context_label.setText(context_msg)
-
-        today = date.today()
-        self._date_label.setText(today.strftime("%A, %B %d, %Y"))
+        self._date_label.setText(date.today().strftime("%A, %B %d, %Y"))
 
         comp = self._engine.get_yesterday_comparison()
         pct = comp.get("pct_change")
@@ -502,63 +472,111 @@ class DashboardPage(QWidget):
         if pct is not None and not comp.get("yesterday_was_zero", False):
             if pct > 0:
                 trend_text = f"↑ {abs(pct):.1f}% vs yesterday"
-                trend_dir = "up"
+                trend_dir = "warning"
             elif pct < 0:
                 trend_text = f"↓ {abs(pct):.1f}% vs yesterday"
-                trend_dir = "down"
+                trend_dir = "positive"
             else:
                 trend_text = "Equal to yesterday"
                 trend_dir = "neutral"
 
-        # 1. Update Overview StatCards
-        self._screen_time_card.set_metric(formatted_total)
-        self._screen_time_card.set_subtext(f"Active: {formatted_active} • Idle: {formatted_idle}")
+        # 1. Tracking Badge Status
+        if hasattr(self, "_tracking_badge"):
+            if getattr(self, "_tracker", None):
+                try:
+                    if not self._tracker.is_running:
+                        self._tracking_badge.set_variant("neutral")
+                        self._tracking_badge.set_text("TRACKING STOPPED")
+                    elif self._tracker.is_paused:
+                        self._tracking_badge.set_variant("warning")
+                        self._tracking_badge.set_text("TRACKING PAUSED")
+                    else:
+                        st = self._tracker.get_debug_state()
+                        if st.get("is_idle", False):
+                            self._tracking_badge.set_variant("warning")
+                            self._tracking_badge.set_text("IDLE DETECTED")
+                        else:
+                            proc = st.get("process_name", "")
+                            if proc and proc != "None":
+                                self._tracking_badge.set_variant("active")
+                                self._tracking_badge.set_text(f"ACTIVE: {proc.upper()}")
+                            else:
+                                self._tracking_badge.set_variant("active")
+                                self._tracking_badge.set_text("TRACKING ACTIVE")
+                except Exception:
+                    self._tracking_badge.set_variant("active")
+                    self._tracking_badge.set_text("TRACKING ACTIVE")
+            else:
+                self._tracking_badge.set_variant("active")
+                self._tracking_badge.set_text("TRACKING ACTIVE")
+
+        # 2. Screen Time & Engagement Cards
+        total_session_s = max(summary.total_computer_session_s, 1.0)
+        total_active_s = max(summary.active_time_s, 1.0)
+        formatted_total_session = self._engine.format_duration(summary.total_computer_session_s)
+
+        self._screen_time_card.set_metric(formatted_active)
+        self._screen_time_card.set_subtext(
+            f"Active: {formatted_active} • Total session: {formatted_total_session} (incl. {formatted_idle} idle)"
+        )
         self._screen_time_card.set_trend(trend_text, direction=trend_dir)
 
-        total_s = max(summary.total_screen_time_s, 1.0)
-        active_pct = int((summary.active_time_s / total_s) * 100)
-        idle_pct = int((summary.idle_time_s / total_s) * 100)
+        active_pct = int((summary.active_time_s / total_session_s) * 100)
+        idle_pct = int((summary.idle_time_s / total_session_s) * 100)
 
         self._active_time_card.set_metric(formatted_active)
-        self._active_time_card.set_subtext(f"{active_pct}% of total screen time")
+        self._active_time_card.set_subtext(f"{active_pct}% of total session time")
 
         self._idle_time_card.set_metric(formatted_idle)
-        self._idle_time_card.set_subtext(f"{idle_pct}% of total screen time")
+        self._idle_time_card.set_subtext(f"{idle_pct}% of total session time")
 
-        # 2. Update Focus Status
+        # 3. Focus Readiness & Wellbeing Posture
         from protection.focus_manager import FocusManager
         fm = FocusManager.instance()
+        shield_str, locker_str, limits_sg_str = self._read_wellbeing_posture(fm)
+        self._posture_shield_val.setText(shield_str)
+        self._posture_locker_val.setText(locker_str)
+        self._posture_limits_val.setText(limits_sg_str)
+
         if fm.is_active:
             m, s = divmod(fm.remaining_seconds, 60)
-            mode_name = fm.mode.title() if hasattr(fm, "mode") else "Focus"
+            mode_name = fm.current_mode.replace("_", " ").title() if hasattr(fm, "current_mode") else "Focus"
             self._focus_badge.set_text("ACTIVE")
             self._focus_badge.set_variant("active")
             self._focus_badge.set_dot_visible(True)
-            self._focus_status_lbl.setText(f"Active: {m:02d}:{s:02d} remaining in {mode_name} mode.")
+            self._focus_headline_lbl.setText(f"{m:02d}:{s:02d} remaining")
+            self._focus_status_lbl.setText(f"{mode_name} session active · Distraction shields enforced.")
             self._start_focus_btn.setText("Manage Active Focus")
         else:
-            self._focus_badge.set_text("STANDBY")
-            self._focus_badge.set_variant("neutral")
-            self._focus_badge.set_dot_visible(False)
-            self._focus_status_lbl.setText("No session active. Ready to eliminate distractions.")
-            self._start_focus_btn.setText("▶  Start Focus Session")
+            self._focus_badge.set_text("READY" if summary.focus_session_time_s > 0 else "STANDBY")
+            self._focus_badge.set_variant("active" if summary.focus_session_time_s > 0 else "neutral")
+            self._focus_badge.set_dot_visible(summary.focus_session_time_s > 0)
+            if summary.focus_session_time_s > 0:
+                focus_fmt = self._engine.format_duration(summary.focus_session_time_s)
+                self._focus_headline_lbl.setText(f"{focus_fmt} focused today")
+                self._focus_status_lbl.setText("Focus time recorded today. Start another block when ready.")
+            else:
+                self._focus_headline_lbl.setText("Ready for deep focus")
+                self._focus_status_lbl.setText("No session active. Eliminate distractions with one click.")
+            self._start_focus_btn.setText("Start Focus Session")
 
-        # 3. Update Top Applications
-        while self._apps_container.count():
-            item = self._apps_container.takeAt(0)
-            w = item.widget()
-            if w:
-                w.setParent(None)
-                w.deleteLater()
-
+        # 4. Top Applications
+        self._clear_container(self._apps_container)
         top_apps = [a for a in summary.top_apps if a.get("total_s", 0) > 0]
+        self._apps_hdr.set_count_text(f"{len(top_apps)}" if top_apps else "")
+
         if not top_apps:
-            lbl_empty = QLabel("No application activity recorded today.")
-            lbl_empty.setObjectName("card_desc")
-            self._apps_container.addWidget(lbl_empty)
+            self._apps_container.addWidget(
+                EmptyState(
+                    icon_name="apps",
+                    title="No application activity yet",
+                    description="Active windows and app durations will appear here.",
+                    compact=True,
+                )
+            )
         else:
             top_duration = float(top_apps[0].get("total_s", 1.0))
-            for app in top_apps[:5]:
+            for app in top_apps[:4]:
                 dur_s = float(app.get("total_s", 0))
                 proc = app["process_name"]
                 name = app.get("display_name", proc)
@@ -567,7 +585,7 @@ class DashboardPage(QWidget):
 
                 row = EntityRow(
                     primary_text=name,
-                    secondary_text=f"{int(dur_s / total_s * 100)}% of total screen time",
+                    secondary_text=f"{int(dur_s / total_active_s * 100)}% of screen time",
                     icon=proc,
                     progress=progress_val,
                     trailing_text=formatted_dur,
@@ -576,33 +594,47 @@ class DashboardPage(QWidget):
                 row.clicked.connect(self.request_app_details.emit)
                 self._apps_container.addWidget(row)
 
-        # 4. Update Top Categories
-        while self._cats_container.count():
-            item = self._cats_container.takeAt(0)
-            w = item.widget()
-            if w:
-                w.setParent(None)
-                w.deleteLater()
-
+        # 5. Category Allocation
+        self._clear_container(self._cats_container)
         category_breakdown = [c for c in summary.category_breakdown if float(c.get("total_s", 0.0)) > 0]
+
         if not category_breakdown:
-            lbl_empty_cat = QLabel("No category data recorded today.")
-            lbl_empty_cat.setObjectName("card_desc")
-            self._cats_container.addWidget(lbl_empty_cat)
+            self._cats_hdr.set_count_text("")
+            self._category_bar.hide()
+            self._cats_container.addWidget(
+                EmptyState(
+                    icon_name="bar_chart",
+                    title="No category split yet",
+                    description="Category proportions populate once activity is tracked.",
+                    compact=True,
+                )
+            )
         else:
             sorted_cats = sorted(category_breakdown, key=lambda x: float(x.get("total_s", 0.0)), reverse=True)
+            self._cats_hdr.set_count_text(f"{len(sorted_cats)}")
+            self._category_bar.set_segments(sorted_cats, summary.active_time_s)
+            self._category_bar.show()
+
             for item in sorted_cats[:4]:
                 dur = float(item.get("total_s", 0.0))
                 cat_name = item["category"]
                 cat_str = cat_name.value if hasattr(cat_name, "value") else str(cat_name)
                 formatted_dur = self._engine.format_duration(dur)
-                cat_pct = int(dur / total_s * 100)
+                cat_pct = int(dur / total_active_s * 100)
+
+                try:
+                    cat_enum = cat_name if isinstance(cat_name, AppCategory) else AppCategory(cat_str.title())
+                except ValueError:
+                    cat_enum = AppCategory.OTHER
+                cat_icon = CATEGORY_ICONS.get(cat_enum, "apps")
+                cat_color = CATEGORY_COLORS.get(cat_enum, ThemeManager.instance().color("accent"))
+                cat_pixmap = get_pixmap(cat_icon, color=cat_color, size=18)
 
                 row = EntityRow(
                     primary_text=cat_str,
-                    secondary_text=f"{cat_pct}% of total screen time",
-                    icon="apps",
-                    progress=dur / total_s,
+                    secondary_text=f"{cat_pct}% of screen time",
+                    icon=cat_pixmap,
+                    progress=dur / total_active_s,
                     trailing_text=formatted_dur,
                     entity_id=cat_str,
                 )
