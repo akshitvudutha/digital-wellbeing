@@ -6,3 +6,5 @@ PyInstaller>=6.6.0
 winrt-Windows.Security.Credentials.UI>=3.2.1
 
 uiautomation>=2.0.29
+pypdf>=4.0.0
+matplotlib>=3.8.0
