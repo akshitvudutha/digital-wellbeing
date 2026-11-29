@@ -244,3 +244,52 @@ class SettingsManager:
     def last_update_check(self, value: str) -> None:
         self.set("last_update_check", value)
 
+    # Student Onboarding & Academic Profile Extensions
+    @property
+    def student_onboarding_completed(self) -> bool:
+        return self.get_bool("student_onboarding_completed", False)
+
+    @student_onboarding_completed.setter
+    def student_onboarding_completed(self, value: bool) -> None:
+        self.set_bool("student_onboarding_completed", value)
+
+    @property
+    def academic_level(self) -> str:
+        return self.get("academic_level", "intermediate")
+
+    @academic_level.setter
+    def academic_level(self, value: str) -> None:
+        self.set("academic_level", value)
+
+    @property
+    def academic_stream(self) -> str:
+        return self.get("academic_stream", "mpc")
+
+    @academic_stream.setter
+    def academic_stream(self, value: str) -> None:
+        self.set("academic_stream", value)
+
+    @property
+    def academic_year(self) -> str:
+        return self.get("academic_year", "Class 11")
+
+    @academic_year.setter
+    def academic_year(self, value: str) -> None:
+        self.set("academic_year", value)
+
+    @property
+    def daily_study_goal_minutes(self) -> int:
+        return self.get_int("daily_study_goal_minutes", 180)
+
+    @daily_study_goal_minutes.setter
+    def daily_study_goal_minutes(self, value: int) -> None:
+        self.set_int("daily_study_goal_minutes", value)
+
+    @property
+    def preferred_focus_preset(self) -> str:
+        return self.get("preferred_focus_preset", "pomodoro_25")
+
+    @preferred_focus_preset.setter
+    def preferred_focus_preset(self, value: str) -> None:
+        self.set("preferred_focus_preset", value)
+

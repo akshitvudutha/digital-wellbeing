@@ -102,6 +102,10 @@ CREATE TABLE IF NOT EXISTS study_subjects (
     daily_target_minutes INTEGER NOT NULL DEFAULT 0 CHECK (daily_target_minutes >= 0),
     weekly_target_minutes INTEGER NOT NULL DEFAULT 0 CHECK (weekly_target_minutes >= 0),
     is_active            INTEGER NOT NULL DEFAULT 1,
+    subject_code         TEXT    NOT NULL DEFAULT '',
+    icon_name            TEXT    NOT NULL DEFAULT 'book',
+    description          TEXT    NOT NULL DEFAULT '',
+    workspace_kind       TEXT    NOT NULL DEFAULT 'general',
     created_at           TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 """
@@ -193,6 +197,183 @@ CREATE TABLE IF NOT EXISTS screen_time_budgets (
 );
 """
 
+CREATE_STUDY_TOPICS = """
+CREATE TABLE IF NOT EXISTS study_topics (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    subject_id      INTEGER NOT NULL REFERENCES study_subjects(id) ON DELETE CASCADE,
+    unit_name       TEXT    NOT NULL DEFAULT '',
+    name            TEXT    NOT NULL,
+    description     TEXT    NOT NULL DEFAULT '',
+    sort_order      INTEGER NOT NULL DEFAULT 0,
+    is_completed    INTEGER NOT NULL DEFAULT 0,
+    created_at      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    UNIQUE (subject_id, unit_name, name)
+);
+"""
+
+CREATE_STUDY_NOTES = """
+CREATE TABLE IF NOT EXISTS study_notes (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    subject_id      INTEGER NOT NULL REFERENCES study_subjects(id) ON DELETE CASCADE,
+    topic_id        INTEGER REFERENCES study_topics(id) ON DELETE SET NULL,
+    title           TEXT    NOT NULL,
+    content         TEXT    NOT NULL DEFAULT '',
+    note_type       TEXT    NOT NULL DEFAULT 'markdown',
+    is_pinned       INTEGER NOT NULL DEFAULT 0,
+    created_at      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+"""
+
+CREATE_STUDY_DOCUMENTS = """
+CREATE TABLE IF NOT EXISTS study_documents (
+    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    subject_id           INTEGER NOT NULL REFERENCES study_subjects(id) ON DELETE CASCADE,
+    topic_id             INTEGER REFERENCES study_topics(id) ON DELETE SET NULL,
+    title                TEXT    NOT NULL,
+    original_filename    TEXT    NOT NULL,
+    stored_rel_path      TEXT    NOT NULL,
+    original_source_path TEXT    NOT NULL DEFAULT '',
+    page_count           INTEGER NOT NULL DEFAULT 0,
+    file_size_bytes      INTEGER NOT NULL DEFAULT 0,
+    last_page            INTEGER NOT NULL DEFAULT 1,
+    last_zoom            REAL    NOT NULL DEFAULT 1.0,
+    created_at           TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at           TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+"""
+
+CREATE_STUDY_PDF_ANNOTATIONS = """
+CREATE TABLE IF NOT EXISTS study_pdf_annotations (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    document_id     INTEGER NOT NULL REFERENCES study_documents(id) ON DELETE CASCADE,
+    page_number     INTEGER NOT NULL CHECK (page_number >= 1),
+    kind            TEXT    NOT NULL DEFAULT 'highlight'
+                            CHECK (kind IN ('highlight', 'bookmark', 'note')),
+    color           TEXT    NOT NULL DEFAULT '#F59E0B',
+    selected_text   TEXT    NOT NULL DEFAULT '',
+    note_text       TEXT    NOT NULL DEFAULT '',
+    rects_json      TEXT    NOT NULL DEFAULT '[]',
+    created_at      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+"""
+
+CREATE_STUDY_QUESTIONS = """
+CREATE TABLE IF NOT EXISTS study_questions (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    subject_id      INTEGER NOT NULL REFERENCES study_subjects(id) ON DELETE CASCADE,
+    topic_id        INTEGER REFERENCES study_topics(id) ON DELETE SET NULL,
+    document_id     INTEGER REFERENCES study_documents(id) ON DELETE SET NULL,
+    page_number     INTEGER,
+    question_number TEXT    NOT NULL DEFAULT '',
+    title           TEXT    NOT NULL DEFAULT '',
+    statement       TEXT    NOT NULL DEFAULT '',
+    status          TEXT    NOT NULL DEFAULT 'not_started'
+                            CHECK (status IN ('not_started', 'practicing', 'completed', 'needs_revision')),
+    difficulty      TEXT    NOT NULL DEFAULT 'medium'
+                            CHECK (difficulty IN ('easy', 'medium', 'hard')),
+    personal_notes  TEXT    NOT NULL DEFAULT '',
+    saved_solution  TEXT    NOT NULL DEFAULT '',
+    needs_revision  INTEGER NOT NULL DEFAULT 0,
+    last_revised_at TEXT,
+    revision_count  INTEGER NOT NULL DEFAULT 0,
+    created_at      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+"""
+
+CREATE_STUDY_QUESTION_ATTACHMENTS = """
+CREATE TABLE IF NOT EXISTS study_question_attachments (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    question_id     INTEGER NOT NULL REFERENCES study_questions(id) ON DELETE CASCADE,
+    filename        TEXT    NOT NULL,
+    stored_rel_path TEXT    NOT NULL,
+    mime_hint       TEXT    NOT NULL DEFAULT '',
+    created_at      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+"""
+
+CREATE_STUDY_CODE_ATTEMPTS = """
+CREATE TABLE IF NOT EXISTS study_code_attempts (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    question_id      INTEGER NOT NULL REFERENCES study_questions(id) ON DELETE CASCADE,
+    attempt_number   INTEGER NOT NULL DEFAULT 1,
+    language         TEXT    NOT NULL DEFAULT 'c',
+    filename         TEXT    NOT NULL DEFAULT 'solution.c',
+    code_content     TEXT    NOT NULL DEFAULT '',
+    notes            TEXT    NOT NULL DEFAULT '',
+    is_final_working INTEGER NOT NULL DEFAULT 0,
+    source           TEXT    NOT NULL DEFAULT 'pasted',
+    created_at       TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+"""
+
+CREATE_STUDY_FORMULAS = """
+CREATE TABLE IF NOT EXISTS study_formulas (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    subject_id      INTEGER NOT NULL REFERENCES study_subjects(id) ON DELETE CASCADE,
+    topic_id        INTEGER REFERENCES study_topics(id) ON DELETE SET NULL,
+    unit_name       TEXT    NOT NULL DEFAULT '',
+    name            TEXT    NOT NULL,
+    expression      TEXT    NOT NULL,
+    variables_desc  TEXT    NOT NULL DEFAULT '',
+    description     TEXT    NOT NULL DEFAULT '',
+    is_favourite    INTEGER NOT NULL DEFAULT 0,
+    created_at      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+"""
+
+CREATE_STUDY_ROUGH_PAGES = """
+CREATE TABLE IF NOT EXISTS study_rough_pages (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    subject_id         INTEGER NOT NULL REFERENCES study_subjects(id) ON DELETE CASCADE,
+    topic_id           INTEGER REFERENCES study_topics(id) ON DELETE SET NULL,
+    question_id        INTEGER REFERENCES study_questions(id) ON DELETE SET NULL,
+    title              TEXT    NOT NULL DEFAULT 'Untitled Page',
+    page_order         INTEGER NOT NULL DEFAULT 0,
+    strokes_json       TEXT    NOT NULL DEFAULT '[]',
+    background_style   TEXT    NOT NULL DEFAULT 'grid'
+                               CHECK (background_style IN ('blank', 'grid', 'ruled', 'dots')),
+    thumbnail_rel_path TEXT    NOT NULL DEFAULT '',
+    created_at         TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at         TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+"""
+
+CREATE_STUDY_MISTAKES = """
+CREATE TABLE IF NOT EXISTS study_mistakes (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    subject_id          INTEGER NOT NULL REFERENCES study_subjects(id) ON DELETE CASCADE,
+    topic_id            INTEGER REFERENCES study_topics(id) ON DELETE SET NULL,
+    question_id         INTEGER REFERENCES study_questions(id) ON DELETE SET NULL,
+    question_text       TEXT    NOT NULL,
+    wrong_attempt       TEXT    NOT NULL DEFAULT '',
+    correct_approach    TEXT    NOT NULL DEFAULT '',
+    student_explanation TEXT    NOT NULL DEFAULT '',
+    revision_status     TEXT    NOT NULL DEFAULT 'needs_revision'
+                                CHECK (revision_status IN ('unreviewed', 'needs_revision', 'mastered')),
+    recorded_at         TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    last_reviewed_at    TEXT,
+    review_count        INTEGER NOT NULL DEFAULT 0,
+    created_at          TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at          TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+"""
+
+CREATE_CALCULATOR_HISTORY = """
+CREATE TABLE IF NOT EXISTS calculator_history (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    subject_id      INTEGER REFERENCES study_subjects(id) ON DELETE SET NULL,
+    expression      TEXT    NOT NULL,
+    result_text     TEXT    NOT NULL,
+    angle_mode      TEXT    NOT NULL DEFAULT 'DEG',
+    is_error        INTEGER NOT NULL DEFAULT 0,
+    created_at      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+"""
+
 
 CREATE_INDEXES = [
     "CREATE INDEX IF NOT EXISTS idx_sessions_start      ON app_sessions(start_time);",
@@ -211,6 +392,17 @@ CREATE_INDEXES = [
     "CREATE INDEX IF NOT EXISTS idx_study_blocks_weekday ON study_blocks(weekday, is_enabled, start_time);",
     "CREATE INDEX IF NOT EXISTS idx_study_tasks_due ON study_planner_tasks(due_at, is_completed);",
     "CREATE INDEX IF NOT EXISTS idx_study_tasks_reminder ON study_planner_tasks(reminder_at, reminder_sent_at);",
+    "CREATE INDEX IF NOT EXISTS idx_study_topics_subject ON study_topics(subject_id, sort_order);",
+    "CREATE INDEX IF NOT EXISTS idx_study_notes_subject ON study_notes(subject_id, is_pinned, updated_at);",
+    "CREATE INDEX IF NOT EXISTS idx_study_docs_subject ON study_documents(subject_id, updated_at);",
+    "CREATE INDEX IF NOT EXISTS idx_pdf_annot_doc_page ON study_pdf_annotations(document_id, page_number);",
+    "CREATE INDEX IF NOT EXISTS idx_study_questions_subject ON study_questions(subject_id, status, topic_id);",
+    "CREATE INDEX IF NOT EXISTS idx_study_questions_doc ON study_questions(document_id, page_number);",
+    "CREATE INDEX IF NOT EXISTS idx_code_attempts_question ON study_code_attempts(question_id, attempt_number);",
+    "CREATE INDEX IF NOT EXISTS idx_study_formulas_subject ON study_formulas(subject_id, is_favourite);",
+    "CREATE INDEX IF NOT EXISTS idx_study_rough_subject ON study_rough_pages(subject_id, page_order);",
+    "CREATE INDEX IF NOT EXISTS idx_study_mistakes_subject ON study_mistakes(subject_id, revision_status);",
+    "CREATE INDEX IF NOT EXISTS idx_calc_history_created ON calculator_history(created_at);",
 ]
 
 MIGRATE_ADD_EXE_PATH = """
@@ -261,6 +453,17 @@ ALL_DDL = [
     CREATE_STUDY_PLANNER_TASKS,
     CREATE_STUDY_EXAM_TOPICS,
     CREATE_SCREEN_TIME_BUDGETS,
+    CREATE_STUDY_TOPICS,
+    CREATE_STUDY_NOTES,
+    CREATE_STUDY_DOCUMENTS,
+    CREATE_STUDY_PDF_ANNOTATIONS,
+    CREATE_STUDY_QUESTIONS,
+    CREATE_STUDY_QUESTION_ATTACHMENTS,
+    CREATE_STUDY_CODE_ATTEMPTS,
+    CREATE_STUDY_FORMULAS,
+    CREATE_STUDY_ROUGH_PAGES,
+    CREATE_STUDY_MISTAKES,
+    CREATE_CALCULATOR_HISTORY,
     *CREATE_INDEXES,
 ]
 
@@ -278,6 +481,10 @@ MIGRATIONS = [
     ("study_mode", "deep_work_sessions", "ALTER TABLE deep_work_sessions ADD COLUMN study_mode TEXT;"),
     ("distractions_json", "deep_work_sessions", "ALTER TABLE deep_work_sessions ADD COLUMN distractions_json TEXT NOT NULL DEFAULT '[]';"),
     ("weekly_target_minutes", "study_subjects", "ALTER TABLE study_subjects ADD COLUMN weekly_target_minutes INTEGER NOT NULL DEFAULT 0 CHECK (weekly_target_minutes >= 0);"),
+    ("subject_code", "study_subjects", "ALTER TABLE study_subjects ADD COLUMN subject_code TEXT NOT NULL DEFAULT '';"),
+    ("icon_name", "study_subjects", "ALTER TABLE study_subjects ADD COLUMN icon_name TEXT NOT NULL DEFAULT 'book';"),
+    ("description", "study_subjects", "ALTER TABLE study_subjects ADD COLUMN description TEXT NOT NULL DEFAULT '';"),
+    ("workspace_kind", "study_subjects", "ALTER TABLE study_subjects ADD COLUMN workspace_kind TEXT NOT NULL DEFAULT 'general';"),
 ]
 
 DEFAULT_SETTINGS = {

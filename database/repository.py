@@ -11,11 +11,13 @@ from typing import Generator, List, Optional
 from core.constants import AppCategory
 from core.logger import logger
 from database.models import (
-    AppInfo, AppSession, EventLogEntry, DailyStat, Setting,
+    AppInfo, AppSession, DuplicateArchivedSubjectError, EventLogEntry, DailyStat, Setting,
     WebsiteSession, FocusSchedule, DeepWorkSession, ScreenTimeBudget, StudySubject,
     StudyBlock, StudyPlannerTask, StudyExamTopic
 )
 from database.schema import ALL_DDL, DEFAULT_SETTINGS, MIGRATIONS
+from database.study_repository import StudyWorkspaceRepositoryMixin
+from utils.study_storage import StudyStorageManager
 
 
 def _get_db_path() -> Path:
@@ -29,7 +31,7 @@ def _get_db_path() -> Path:
     return app_data / "digital_wellbeing.db"
 
 
-class Repository:
+class Repository(StudyWorkspaceRepositoryMixin):
     _instance: Optional["Repository"] = None
     _class_lock = threading.Lock()
     _db_path_override: Optional[Path] = None
@@ -51,6 +53,7 @@ class Repository:
         if self._initialized:
             return
         self._db_path = Repository._db_path_override or _get_db_path()
+        self._study_storage = StudyStorageManager(self._db_path)
         self._local = threading.local()
         self._write_lock = threading.RLock()
         self._initialize_schema()
@@ -1288,16 +1291,30 @@ class Repository:
 
         with self._write_lock:
             with self._cursor() as cur:
+                cur.execute(
+                    "SELECT * FROM study_subjects WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))",
+                    (name,),
+                )
+                conflict = cur.fetchone()
+                if conflict is not None and (subject.id is None or int(conflict["id"]) != int(subject.id)):
+                    existing = self._row_to_study_subject(conflict)
+                    if not existing.is_active:
+                        raise DuplicateArchivedSubjectError(existing)
+                    raise ValueError(f"A subject named '{existing.name}' already exists.")
+
                 if subject.id is None:
                     cur.execute(
                         """
                         INSERT INTO study_subjects
-                            (name, color, daily_target_minutes, weekly_target_minutes, is_active)
-                        VALUES (?, ?, ?, ?, ?)
+                            (name, color, daily_target_minutes, weekly_target_minutes, is_active,
+                             subject_code, icon_name, description, workspace_kind)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                         (
                             name, subject.color, subject.daily_target_minutes,
                             subject.weekly_target_minutes, int(subject.is_active),
+                            subject.subject_code.strip(), subject.icon_name or "book",
+                            subject.description.strip(), subject.workspace_kind or "general",
                         ),
                     )
                     subject.id = cur.lastrowid
@@ -1307,12 +1324,16 @@ class Repository:
                 cur.execute(
                     """
                     UPDATE study_subjects
-                    SET name=?, color=?, daily_target_minutes=?, weekly_target_minutes=?, is_active=?
+                    SET name=?, color=?, daily_target_minutes=?, weekly_target_minutes=?, is_active=?,
+                        subject_code=?, icon_name=?, description=?, workspace_kind=?
                     WHERE id=?
                     """,
                     (
                         name, subject.color, subject.daily_target_minutes,
-                        subject.weekly_target_minutes, int(subject.is_active), subject.id,
+                        subject.weekly_target_minutes, int(subject.is_active),
+                        subject.subject_code.strip(), subject.icon_name or "book",
+                        subject.description.strip(), subject.workspace_kind or "general",
+                        subject.id,
                     ),
                 )
                 subject.name = name
@@ -1326,6 +1347,19 @@ class Repository:
         with self._cursor() as cur:
             cur.execute(sql)
             return [self._row_to_study_subject(row) for row in cur.fetchall()]
+
+    def find_study_subject_by_name(self, name: str, active_only: bool = False) -> Optional[StudySubject]:
+        norm = (name or "").strip()
+        if not norm:
+            return None
+        sql = "SELECT * FROM study_subjects WHERE LOWER(TRIM(name)) = LOWER(?)"
+        if active_only:
+            sql += " AND is_active = 1"
+        sql += " LIMIT 1"
+        with self._cursor() as cur:
+            cur.execute(sql, (norm,))
+            row = cur.fetchone()
+            return self._row_to_study_subject(row) if row else None
 
     def get_study_subject(self, subject_id: int) -> Optional[StudySubject]:
         with self._cursor() as cur:
@@ -1351,13 +1385,18 @@ class Repository:
                 created_at = datetime.fromisoformat(row["created_at"])
             except ValueError:
                 created_at = None
+        keys = row.keys()
         return StudySubject(
             id=row["id"],
             name=row["name"],
             color=row["color"],
             daily_target_minutes=row["daily_target_minutes"],
-            weekly_target_minutes=row["weekly_target_minutes"] if "weekly_target_minutes" in row.keys() else 0,
+            weekly_target_minutes=row["weekly_target_minutes"] if "weekly_target_minutes" in keys else 0,
             is_active=bool(row["is_active"]),
+            subject_code=row["subject_code"] if "subject_code" in keys else "",
+            icon_name=row["icon_name"] if "icon_name" in keys else "book",
+            description=row["description"] if "description" in keys else "",
+            workspace_kind=row["workspace_kind"] if "workspace_kind" in keys else "general",
             created_at=created_at,
         )
 

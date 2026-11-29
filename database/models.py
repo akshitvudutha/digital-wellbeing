@@ -146,8 +146,20 @@ class StudySubject:
     daily_target_minutes: int = 0
     weekly_target_minutes: int = 0
     is_active: bool = True
+    subject_code: str = ""
+    icon_name: str = "book"
+    description: str = ""
+    workspace_kind: str = "general"
     created_at: Optional[datetime] = None
     id: Optional[int] = field(default=None)
+
+
+class DuplicateArchivedSubjectError(ValueError):
+    """Raised when saving a subject whose name matches an existing archived subject."""
+
+    def __init__(self, subject: StudySubject, message: str = "") -> None:
+        self.subject = subject
+        super().__init__(message or f"'{subject.name}' already exists in Archived Subjects.")
 
 
 @dataclass
@@ -211,3 +223,185 @@ class ScreenTimeBudget:
         elif h > 0:
             return f"{h}h"
         return f"{m}m"
+
+
+@dataclass
+class StudyTopic:
+    """Unit or topic inside a subject workspace."""
+
+    subject_id: int
+    name: str
+    unit_name: str = ""
+    description: str = ""
+    sort_order: int = 0
+    is_completed: bool = False
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    id: Optional[int] = field(default=None)
+
+
+@dataclass
+class StudyNote:
+    """Digital markdown note scoped to a subject and optional topic."""
+
+    subject_id: int
+    title: str
+    content: str = ""
+    topic_id: Optional[int] = None
+    note_type: str = "markdown"
+    is_pinned: bool = False
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    id: Optional[int] = field(default=None)
+
+
+@dataclass
+class StudyDocument:
+    """Uploaded study material / PDF associated with a subject."""
+
+    subject_id: int
+    title: str
+    original_filename: str
+    stored_rel_path: str
+    topic_id: Optional[int] = None
+    original_source_path: str = ""
+    page_count: int = 0
+    file_size_bytes: int = 0
+    last_page: int = 1
+    last_zoom: float = 1.0
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    id: Optional[int] = field(default=None)
+
+
+@dataclass
+class StudyPdfAnnotation:
+    """Persistent PDF highlight, bookmark, or page annotation."""
+
+    document_id: int
+    page_number: int
+    kind: str = "highlight"  # 'highlight' | 'bookmark' | 'note'
+    color: str = "#F59E0B"
+    selected_text: str = ""
+    note_text: str = ""
+    rects_json: str = "[]"
+    created_at: Optional[datetime] = None
+    id: Optional[int] = field(default=None)
+
+
+@dataclass
+class StudyQuestion:
+    """Practice or exam question tracked in a subject (optionally linked to PDF + topic)."""
+
+    subject_id: int
+    statement: str
+    question_number: str = ""
+    title: str = ""
+    topic_id: Optional[int] = None
+    document_id: Optional[int] = None
+    page_number: Optional[int] = None
+    status: str = "not_started"  # 'not_started' | 'practicing' | 'completed' | 'needs_revision'
+    difficulty: str = "medium"   # 'easy' | 'medium' | 'hard'
+    personal_notes: str = ""
+    saved_solution: str = ""
+    needs_revision: bool = False
+    last_revised_at: Optional[datetime] = None
+    revision_count: int = 0
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    id: Optional[int] = field(default=None)
+
+
+@dataclass
+class StudyQuestionAttachment:
+    """File attachment stored against a study question."""
+
+    question_id: int
+    filename: str
+    stored_rel_path: str
+    mime_hint: str = ""
+    created_at: Optional[datetime] = None
+    id: Optional[int] = field(default=None)
+
+
+@dataclass
+class StudyCodeAttempt:
+    """Saved code solution attempt linked to a question (e.g. PPS C code)."""
+
+    question_id: int
+    code_content: str
+    attempt_number: int = 1
+    language: str = "c"
+    filename: str = "solution.c"
+    notes: str = ""
+    is_final_working: bool = False
+    source: str = "pasted"  # 'pasted' | 'uploaded' | 'editor'
+    created_at: Optional[datetime] = None
+    id: Optional[int] = field(default=None)
+
+
+@dataclass
+class StudyFormula:
+    """Formula entry in a subject's Formula Library."""
+
+    subject_id: int
+    name: str
+    expression: str
+    topic_id: Optional[int] = None
+    unit_name: str = ""
+    variables_desc: str = ""
+    description: str = ""
+    is_favourite: bool = False
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    id: Optional[int] = field(default=None)
+
+
+@dataclass
+class StudyRoughPage:
+    """Digital Rough Notebook canvas page linked to subject / topic / question."""
+
+    subject_id: int
+    title: str = "Untitled Page"
+    topic_id: Optional[int] = None
+    question_id: Optional[int] = None
+    page_order: int = 0
+    strokes_json: str = "[]"
+    background_style: str = "grid"  # 'blank' | 'grid' | 'ruled' | 'dots'
+    thumbnail_rel_path: str = ""
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    id: Optional[int] = field(default=None)
+
+
+@dataclass
+class StudyMistake:
+    """Mistake Notebook record for exam revision."""
+
+    subject_id: int
+    question_text: str
+    wrong_attempt: str = ""
+    correct_approach: str = ""
+    student_explanation: str = ""
+    topic_id: Optional[int] = None
+    question_id: Optional[int] = None
+    revision_status: str = "needs_revision"  # 'unreviewed' | 'needs_revision' | 'mastered'
+    recorded_at: Optional[datetime] = None
+    last_reviewed_at: Optional[datetime] = None
+    review_count: int = 0
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    id: Optional[int] = field(default=None)
+
+
+@dataclass
+class CalculatorHistoryEntry:
+    """Persistent scientific calculator evaluation entry."""
+
+    expression: str
+    result_text: str
+    angle_mode: str = "DEG"
+    is_error: bool = False
+    subject_id: Optional[int] = None
+    created_at: Optional[datetime] = None
+    id: Optional[int] = field(default=None)
