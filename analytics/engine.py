@@ -22,6 +22,9 @@ class PeriodSummary:
     top_apps: List[dict]
     category_breakdown: List[dict]
     days_tracked: int
+    total_computer_session_s: float = 0.0
+    focus_session_time_s: float = 0.0
+    completed_study_time_s: float = 0.0
 
 
 @dataclass
@@ -60,13 +63,27 @@ class AnalyticsEngine:
 
         total_active = sum(d["active_s"] for d in daily_totals)
         total_idle = sum(d["idle_s"] for d in daily_totals)
+        total_computer_session = total_active + total_idle
         days = (end - start).days + 1
         avg_daily = total_active / max(len(daily_totals), 1)
 
+        # Explicit focus session metrics (recorded via deep_work_sessions)
+        try:
+            dw_stats = self._repo.get_deep_work_stats(start, end)
+            focus_time_s = float(dw_stats.get("total_work_s", 0.0))
+            dw_sessions = self._repo.get_deep_work_sessions_for_range(start, end)
+            completed_study_s = float(sum(s.actual_work_s for s in dw_sessions if s.status == "completed"))
+        except Exception:
+            focus_time_s = 0.0
+            completed_study_s = 0.0
+
         return PeriodSummary(
-            total_screen_time_s=total_active + total_idle,
+            total_screen_time_s=total_active,  # Screen Time is Active Computer Time (do not classify idle as screen time)
             active_time_s=total_active,
             idle_time_s=total_idle,
+            total_computer_session_s=total_computer_session,
+            focus_session_time_s=focus_time_s,
+            completed_study_time_s=completed_study_s,
             average_daily_s=avg_daily,
             longest_session_s=longest.duration_s if longest else 0.0,
             longest_session_app=longest.process_name if longest else None,

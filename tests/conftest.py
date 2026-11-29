@@ -25,6 +25,7 @@ def isolate_user_database_and_focus_blocking(monkeypatch, tmp_path):
 
     test_db = tmp_path / "notch_test.db"
     monkeypatch.setenv("DW_DB_PATH", str(test_db))
+    monkeypatch.setenv("DW_TEST_MODE", "1")
     Repository.set_db_path_override(None)
 
     class IsolatedWebsiteBlocker:

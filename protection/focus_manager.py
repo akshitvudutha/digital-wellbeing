@@ -247,6 +247,9 @@ class FocusManager(QObject):
             self._repo.set_setting("focus_current_mode", mode)
             self.mode_changed.emit(mode)
 
+    def get_mode_apps(self, mode: str) -> List[str]:
+        return list(self._mode_apps.get(mode, []))
+
     def save_mode_apps(self, mode: str, apps: List[str]) -> None:
         if mode in self._mode_apps:
             self._mode_apps[mode] = [a.strip().lower() for a in apps if a.strip()]
@@ -256,7 +259,8 @@ class FocusManager(QObject):
         """Find suitable installed apps for productivity-oriented allowlist profiles."""
         if mode not in ("study", "work", "movie") and mode not in STUDENT_FOCUS_PROFILES:
             return []
-        from utils.win_utils import get_all_discoverable_applications
+        from utils.win_utils import get_all_discoverable_applications, warm_application_cache_async
+        import utils.win_utils as wu
 
         keywords = (
             ["code", "word", "excel", "onenote", "edge", "chrome", "brave", "firefox", "notion", "slack", "teams", "zoom"]
@@ -264,6 +268,14 @@ class FocusManager(QObject):
             else ["vlc", "player", "spotify", "netflix", "chrome", "edge", "brave", "firefox"]
         )
         suggested: list[str] = []
+
+        # If cache is not yet warmed, return curated defaults immediately and warm in background
+        if not getattr(wu, "_installed_apps_cache", None):
+            warm_application_cache_async()
+            if mode in ("study", "work") or mode in STUDENT_FOCUS_PROFILES:
+                return ["code.exe", "msedge.exe", "chrome.exe", "winword.exe", "onenote.exe"]
+            return ["vlc.exe", "spotify.exe", "msedge.exe", "chrome.exe"]
+
         try:
             apps = get_all_discoverable_applications()
         except Exception as exc:

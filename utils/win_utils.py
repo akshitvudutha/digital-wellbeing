@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import sys
 import ctypes
 import ctypes.wintypes
 from pathlib import Path
@@ -644,7 +646,10 @@ def get_installed_user_applications(force_refresh: bool = False) -> dict[str, tu
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, uwp_key_path) as k:
             num_pkgs = winreg.QueryInfoKey(k)[0]
             for idx in range(num_pkgs):
-                pkg_name = winreg.EnumKey(k, idx)
+                try:
+                    pkg_name = winreg.EnumKey(k, idx)
+                except Exception:
+                    continue
                 pkg_lower = pkg_name.lower()
                 # Skip known internal OS/framework packages
                 if any(fw in pkg_lower for fw in ("vclibs", "directx", "ui.xaml", "services.store", "appinstaller", "microsoft.windows.")):
@@ -741,4 +746,14 @@ def get_all_discoverable_applications() -> list[tuple[str, str, str]]:
     result = [(name, disp if disp else clean_fallback_name(name), path) for name, (disp, path) in combined.items()]
     result.sort(key=lambda item: item[1].lower())
     return result
+
+
+def warm_application_cache_async() -> Optional[threading.Thread]:
+    """Warmer thread that discovers applications in the background without blocking the UI."""
+    if os.environ.get("DW_TEST_MODE") == "1" or "pytest" in sys.modules:
+        return None
+    import threading
+    t = threading.Thread(target=get_all_discoverable_applications, daemon=True, name="AppCacheWarmer")
+    t.start()
+    return t
 

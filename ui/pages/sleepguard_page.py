@@ -409,9 +409,31 @@ class SleepGuardPage(QWidget):
 
     def _on_action_changed(self) -> None:
         act = self._action_combo.currentData()
-        if act and self._sleepguard:
-            self._sleepguard._settings.sleepguard_action = act
-            self.on_data_changed()
+        if not act or not self._sleepguard:
+            return
+
+        current_saved = getattr(self._sleepguard._settings, "sleepguard_action", "lock")
+        if act == "shutdown" and current_saved != "shutdown":
+            from PySide6.QtWidgets import QMessageBox
+            reply = QMessageBox.warning(
+                self,
+                "Confirm Automatic Shutdown",
+                "Automatic Shutdown may cause unsaved work in open applications (e.g. Word, Code, browser tabs) to be lost if you step away.\n\n"
+                "We recommend 'Sleep' or 'Lock Computer' instead.\n\n"
+                "Are you sure you want to enable automatic Shutdown?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if reply != QMessageBox.StandardButton.Yes:
+                idx = self._action_combo.findData(current_saved)
+                if idx >= 0:
+                    self._action_combo.blockSignals(True)
+                    self._action_combo.setCurrentIndex(idx)
+                    self._action_combo.blockSignals(False)
+                return
+
+        self._sleepguard._settings.sleepguard_action = act
+        self.on_data_changed()
 
     def _on_timeout_changed(self, val: int) -> None:
         if self._sleepguard:

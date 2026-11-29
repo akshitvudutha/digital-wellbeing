@@ -250,8 +250,8 @@ class ActivityPage(QWidget):
         trends_row = QHBoxLayout()
         trends_row.setSpacing(16)
         
-        self._lbl_productive_day = self._create_stat_card("Most Productive Day", "-", trends_row)
-        self._lbl_longest_session = self._create_stat_card("Longest Focus Session", "0h 0m", trends_row)
+        self._lbl_productive_day = self._create_stat_card("Peak Productive Day", "-", trends_row)
+        self._lbl_longest_session = self._create_stat_card("Longest Continuous App", "0h 0m", trends_row)
         self._analytics_layout.addLayout(trends_row)
         
         # Goals Row

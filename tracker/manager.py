@@ -207,7 +207,25 @@ class TrackingManager:
             if gap_s > 10.0:
                 logger.warning("[SLEEPGUARD] Time skip detected (%.1fs gap). Ending pre-sleep session.", gap_s)
                 self._end_current_session(reason="sleep_gap", capped_end_time=self._last_tick_time)
+                self._end_website_session(capped_end_time=self._last_tick_time)
         self._last_tick_time = now
+
+        # Midnight rollover guard: ensure session boundaries split cleanly across date boundaries
+        if self._session_start and now.date() != self._session_start.date():
+            prev_midnight = datetime.combine(now.date(), datetime.min.time())
+            prev_app = self._current_app
+            prev_idle = self._current_is_idle
+            prev_url = getattr(self, "_current_website_url", "")
+            prev_proc = self._current_app.process_name if self._current_app else ""
+
+            logger.info("[TRACKING] Midnight rollover detected. Splitting session at midnight for %s", prev_proc)
+            self._end_current_session(reason="midnight_rollover", capped_end_time=prev_midnight)
+            self._end_website_session(capped_end_time=prev_midnight)
+
+            if prev_app and not self._paused:
+                self._start_session(prev_app, prev_midnight, prev_idle, reason="midnight_rollover")
+                if prev_url and not prev_idle:
+                    self._start_website_session(prev_proc, prev_url, prev_midnight)
 
         fg = get_foreground_app(self._current_app)
         from core.constants import AppCategory as _Cat
@@ -515,9 +533,10 @@ class TrackingManager:
         except Exception as exc:
             logger.error("Failed to start website session for %s: %s", domain, exc)
 
-    def _end_website_session(self, capped_end_time: datetime) -> None:
+    def _end_website_session(self, capped_end_time: Optional[datetime] = None) -> None:
         session_id = self._current_website_session_id
         start_time = self._current_website_start
+        end_time = capped_end_time if capped_end_time is not None else datetime.now()
 
         self._current_website_url = ""
         self._current_website_session_id = None
@@ -526,16 +545,14 @@ class TrackingManager:
         if session_id is None or start_time is None:
             return
 
-        duration = max(0.0, (capped_end_time - start_time).total_seconds())
+        duration = max(0.0, (end_time - start_time).total_seconds())
         if duration < _MIN_SESSION_DURATION_S:
-            # We don't have a delete_website_session, but we could add one if needed.
-            # For now, it will just end up with 0s.
             pass
 
         try:
             self._repo.update_website_session_end(
                 session_id,
-                capped_end_time,
+                end_time,
                 duration,
                 was_closed=True
             )
@@ -551,9 +568,11 @@ class TrackingManager:
         if event in (SessionEvent.LOCK, SessionEvent.SLEEP, SessionEvent.LOGOFF):
             self._paused = True
             self._end_current_session(reason=event.name.lower())
+            self._end_website_session()
 
         elif event == SessionEvent.SHUTDOWN:
             self._end_current_session(reason="shutdown")
+            self._end_website_session()
             self._running = False
 
         elif event in (SessionEvent.UNLOCK, SessionEvent.RESUME):
