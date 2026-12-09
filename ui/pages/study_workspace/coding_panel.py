@@ -29,6 +29,7 @@ from database.models import StudyCodeAttempt, StudyQuestion, StudyTopic
 from database.repository import Repository
 from ui.pages.study_workspace._style import QUESTION_STATUS_META
 from ui.widgets.code_editor import CodeEditorWidget
+from ui.widgets.flow_layout import FlowLayout
 from utils.code_formatter import detect_language_from_filename, format_c_code
 
 
@@ -82,9 +83,10 @@ class CodingWorkspacePanel(QWidget):
         q_hdr = QHBoxLayout()
         q_lbl = QLabel("Coding Questions")
         q_lbl.setObjectName("sw_section_title")
-        q_hdr.addWidget(q_lbl)
-        q_hdr.addStretch()
-        add_q_btn = QPushButton("+ Add Question")
+        q_lbl.setWordWrap(True)
+        q_hdr.addWidget(q_lbl, 1)
+        add_q_btn = QPushButton("+ Question")
+        add_q_btn.setToolTip("Add a coding question to this topic")
         add_q_btn.setObjectName("sw_primary_btn")
         add_q_btn.clicked.connect(self.create_coding_question)
         q_hdr.addWidget(add_q_btn)
@@ -146,9 +148,8 @@ class CodingWorkspacePanel(QWidget):
         ql.addLayout(notes_row)
         rl.addWidget(q_card)
 
-        # Code toolbar
-        code_bar = QHBoxLayout()
-        code_bar.setSpacing(4)
+        # Code toolbar: wraps on narrow windows instead of forcing the page wider.
+        code_bar = FlowLayout(hSpacing=4, vSpacing=4)
 
         self._filename_edit = QLineEdit("solution.c")
         self._filename_edit.setMaximumWidth(120)
@@ -184,8 +185,6 @@ class CodingWorkspacePanel(QWidget):
         dl_btn.setObjectName("sw_tool_btn")
         dl_btn.clicked.connect(self._download_code_file)
         code_bar.addWidget(dl_btn)
-
-        code_bar.addStretch()
         rl.addLayout(code_bar)
 
         # Editor + Attempts history split
@@ -203,11 +202,14 @@ class CodingWorkspacePanel(QWidget):
         )
         el.addWidget(self._editor, 1)
 
-        save_row = QHBoxLayout()
+        # The note gets its own full-width line so the save buttons never
+        # squeeze it (or force the editor column wider) on small windows.
         self._attempt_notes = QLineEdit()
-        self._attempt_notes.setMinimumWidth(90)
+        self._attempt_notes.setMinimumWidth(70)
         self._attempt_notes.setPlaceholderText("Attempt note (e.g. 'Fixed off-by-one loop bound')...")
-        save_row.addWidget(self._attempt_notes, 1)
+        el.addWidget(self._attempt_notes)
+
+        save_row = FlowLayout(hSpacing=6, vSpacing=6)
 
         self._save_attempt_btn = QPushButton("Save Attempt")
         self._save_attempt_btn.setObjectName("sw_primary_btn")
@@ -229,19 +231,23 @@ class CodingWorkspacePanel(QWidget):
         hl.setContentsMargins(10, 10, 10, 10)
         hl.setSpacing(6)
 
-        hl.addWidget(QLabel("Saved Attempts"))
+        attempts_title = QLabel("Saved Attempts")
+        attempts_title.setWordWrap(True)
+        hl.addWidget(attempts_title)
         self._attempts_list = QListWidget()
         self._attempts_list.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
-        self._attempts_list.setMinimumWidth(135)
+        self._attempts_list.setMinimumWidth(115)
         self._attempts_list.currentItemChanged.connect(self._on_attempt_selected)
         hl.addWidget(self._attempts_list, 1)
 
-        self._mark_final_btn = QPushButton("★ Mark Final Working")
+        self._mark_final_btn = QPushButton("★ Mark Final")
+        self._mark_final_btn.setToolTip("Mark the selected attempt as your final working solution")
         self._mark_final_btn.setObjectName("sw_secondary_btn")
         self._mark_final_btn.clicked.connect(self._mark_selected_attempt_final)
         hl.addWidget(self._mark_final_btn)
 
-        del_att_btn = QPushButton("Delete Attempt")
+        del_att_btn = QPushButton("Delete")
+        del_att_btn.setToolTip("Delete the selected attempt")
         del_att_btn.setObjectName("sw_danger_btn")
         del_att_btn.clicked.connect(self._delete_selected_attempt)
         hl.addWidget(del_att_btn)
@@ -325,7 +331,7 @@ class CodingWorkspacePanel(QWidget):
         else:
             self._current_question = None
             self._set_workspace_enabled(False)
-            self._q_title_lbl.setText("No coding questions in this topic yet — click '+ Add Question'")
+            self._q_title_lbl.setText("No coding questions in this topic yet — click '+ Question'")
             self._q_stmt_lbl.setText("")
             self._attempts_list.clear()
             self._editor.clear()

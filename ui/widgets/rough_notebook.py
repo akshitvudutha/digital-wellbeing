@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
 from database.models import StudyRoughPage
 from database.repository import Repository
 from ui.theme import ThemeManager
+from ui.widgets.flow_layout import FlowLayout
 from utils.formula_renderer import render_formula_pixmap
 
 
@@ -488,9 +489,9 @@ class RoughNotebookWidget(QWidget):
         rl.setContentsMargins(8, 0, 0, 0)
         rl.setSpacing(6)
 
-        # Drawing Toolbar 1: Drawing & Shape Tools (compact rows for 1024px laptop compatibility)
-        tb1 = QHBoxLayout()
-        tb1.setSpacing(4)
+        # Drawing toolbars wrap onto extra lines on narrow windows or large system fonts.
+        # Drawing Toolbar 1: Drawing & Shape Tools
+        tb1 = FlowLayout(hSpacing=4, vSpacing=4)
         self._tool_btns: dict[str, QPushButton] = {}
         for tid, label in [
             ("pen", "Pen"),
@@ -506,12 +507,10 @@ class RoughNotebookWidget(QWidget):
             b.clicked.connect(lambda _c=False, tool=tid: self._select_tool(tool))
             self._tool_btns[tid] = b
             tb1.addWidget(b)
-        tb1.addStretch()
         rl.addLayout(tb1)
 
         # Drawing Toolbar 2: Annotation tools, Undo/Redo & Clear
-        tb2 = QHBoxLayout()
-        tb2.setSpacing(4)
+        tb2 = FlowLayout(hSpacing=4, vSpacing=4)
         for tid, label in [
             ("arrow", "Arrow"),
             ("text", "Text"),
@@ -536,12 +535,10 @@ class RoughNotebookWidget(QWidget):
         tb2.addWidget(undo_btn)
         tb2.addWidget(redo_btn)
         tb2.addWidget(clr_btn)
-        tb2.addStretch()
         rl.addLayout(tb2)
 
         # Drawing Toolbar 3: Stroke size, Color, Paper & Export
-        tb3 = QHBoxLayout()
-        tb3.setSpacing(4)
+        tb3 = FlowLayout(hSpacing=4, vSpacing=4)
         self._size_combo = QComboBox()
         self._size_combo.setMinimumWidth(64)
         for label, px in [("Fine (2px)", 2), ("Medium (4px)", 4), ("Bold (7px)", 7), ("Thick (12px)", 12)]:
@@ -567,7 +564,6 @@ class RoughNotebookWidget(QWidget):
             self._bg_combo.addItem(lbl, val)
         self._bg_combo.currentIndexChanged.connect(self._on_bg_changed)
         tb3.addWidget(self._bg_combo)
-        tb3.addStretch()
 
         exp_png_btn = QPushButton("PNG")
         exp_png_btn.setObjectName("sw_tool_btn")

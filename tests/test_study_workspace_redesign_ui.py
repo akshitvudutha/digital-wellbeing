@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QEvent, QPointF
-from PySide6.QtGui import QPageSize, QPainter, QPdfWriter
 from PySide6.QtWidgets import QApplication
 
 from database.models import (
@@ -28,16 +27,8 @@ def qapp():
     return QApplication.instance() or QApplication([])
 
 
-def _make_pdf(path: Path, text: str) -> Path:
-    writer = QPdfWriter(str(path))
-    writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
-    painter = QPainter(writer)
-    painter.drawText(80, 140, text)
-    painter.end()
-    return path
 
-
-def test_four_section_structure_all_features_autosave_resize_and_restart(qapp, tmp_path: Path):
+def test_four_section_structure_all_features_autosave_resize_and_restart(qapp, tmp_path: Path, make_text_pdf):
     db_file = tmp_path / "phase2_four_sections.db"
     Repository.set_db_path_override(db_file)
     repo1 = Repository()
@@ -87,7 +78,7 @@ def test_four_section_structure_all_features_autosave_resize_and_restart(qapp, t
         assert sv._stack.currentIndex() == SubjectWorkspaceView.SECTION_MATERIALS
         mat = sv._materials_panel
 
-        pdf_src = _make_pdf(tmp_path / "laplace_sheet.pdf", "Q5. Find Laplace transform of t*sin(at).")
+        pdf_src = make_text_pdf(tmp_path / "laplace_sheet.pdf", "Q5. Find Laplace transform of t*sin(at).")
         doc = mat._pdf_panel.pdf_reader_widget.import_pdf_file(pdf_src)
         assert doc is not None
         mat._pdf_panel.pdf_reader_widget._search_edit.setText("Laplace")

@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QEvent
-from PySide6.QtGui import QPageSize, QPainter, QPdfWriter
 from PySide6.QtWidgets import QApplication, QCheckBox, QDialog, QMessageBox, QPushButton
 
 from database.models import (
@@ -34,20 +33,12 @@ def qapp():
     return app
 
 
-def _make_sample_pdf(path: Path, text: str = "PPS Question Bank P.1") -> Path:
-    writer = QPdfWriter(str(path))
-    writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
-    painter = QPainter(writer)
-    painter.drawText(80, 120, text)
-    painter.end()
-    return path
-
 
 def _button_texts(widget) -> list[str]:
     return [btn.text() for btn in widget.findChildren(QPushButton)]
 
 
-def test_pps_archive_inspect_and_restore_preserves_id_and_all_records(qapp, tmp_path: Path, monkeypatch):
+def test_pps_archive_inspect_and_restore_preserves_id_and_all_records(qapp, tmp_path: Path, make_text_pdf, monkeypatch):
     db_file = tmp_path / "phase1_pps_archive.db"
     Repository.set_db_path_override(db_file)
     repo = Repository()
@@ -84,7 +75,7 @@ def test_pps_archive_inspect_and_restore_preserves_id_and_all_records(qapp, tmp_
         )
         repo.set_study_topic_completed(arrays_topic.id, True)
 
-        pdf_src = _make_sample_pdf(tmp_path / "pps_lab.pdf", "Q1: Reverse an array in-place.")
+        pdf_src = make_text_pdf(tmp_path / "pps_lab.pdf", "Q1: Reverse an array in-place.")
         doc = repo.import_study_pdf(pps_id, pdf_src, topic_id=arrays_topic.id, title="PPS Lab Sheet")
         hl_id = repo.save_pdf_annotation(
             StudyPdfAnnotation(

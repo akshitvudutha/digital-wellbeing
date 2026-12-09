@@ -6,7 +6,6 @@ from unittest.mock import MagicMock
 
 import pytest
 from PySide6.QtCore import QPointF
-from PySide6.QtGui import QPageSize, QPainter, QPdfWriter
 from PySide6.QtWidgets import QApplication, QMainWindow
 
 from database.models import StudyFormula, StudyMistake, StudySubject
@@ -19,16 +18,8 @@ from ui.pages.study_workspace.subject_view import SubjectWorkspaceView
 from ui.theme import ThemeManager
 
 
-def _make_pdf(path: Path, text: str) -> Path:
-    writer = QPdfWriter(str(path))
-    writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
-    painter = QPainter(writer)
-    painter.drawText(80, 140, text)
-    painter.end()
-    return path
 
-
-def test_end_to_end_study_workspace_restart_persistence(qapp, tmp_path: Path):
+def test_end_to_end_study_workspace_restart_persistence(qapp, tmp_path: Path, make_text_pdf):
     db_file = tmp_path / "e2e_study_ws.db"
     Repository.set_db_path_override(db_file)
     repo1 = Repository()
@@ -62,7 +53,7 @@ def test_end_to_end_study_workspace_restart_persistence(qapp, tmp_path: Path):
         notes_panel.save_current_note()
 
         # 3 & 4. PDF import, search, bookmark, highlight & question creation linked to page
-        pdf_src = _make_pdf(tmp_path / "calculus_bank.pdf", "Q12. Evaluate integral of sin(x) dx from 0 to pi.")
+        pdf_src = make_text_pdf(tmp_path / "calculus_bank.pdf", "Q12. Evaluate integral of sin(x) dx from 0 to pi.")
         ws.open_subject(math_subj.id, preferred_tab=SubjectWorkspaceView.TAB_PDF_QUESTIONS)
         pdf_panel = ws._subject_view._pdf_panel
         doc = pdf_panel._pdf_reader.import_pdf_file(pdf_src)

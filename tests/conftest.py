@@ -15,6 +15,45 @@ def qapp():
     yield app
 
 
+def _write_text_pdf(path, text: str):
+    """
+    Write a one-page A4 PDF whose text is extractable on any Qt platform.
+
+    QPdfWriter needs a real font, and the headless "offscreen" platform has none,
+    so PDFs drawn with it contain no text there. This uses the built-in
+    Helvetica font, which PDF readers provide without embedding.
+    """
+    backslash = chr(92)
+    escaped = "".join(backslash + ch if ch in "()" + backslash else ch for ch in text)
+    stream = f"BT /F1 12 Tf 72 760 Td ({escaped}) Tj ET".encode("latin-1")
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
+        b"/Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+        b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % number + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    for off in offsets:
+        out += b"%010d 00000 n \n" % off
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, xref)
+    path.write_bytes(bytes(out))
+    return path
+
+
+@pytest.fixture
+def make_text_pdf():
+    """Factory fixture: make_text_pdf(path, text) -> path of a one-page text PDF."""
+    return _write_text_pdf
+
+
 @pytest.fixture(autouse=True)
 def isolate_user_database_and_focus_blocking(monkeypatch, tmp_path):
     """Route implicit repositories to per-test storage and stub Focus hosts I/O."""

@@ -32,6 +32,7 @@ from ui.pages.study_workspace._style import apply_study_workspace_theme, clear_l
 from ui.pages.study_workspace.mistake_panel import MistakeNotebookPanel
 from ui.pages.study_workspace.subject_view import SubjectWorkspaceView
 from ui.theme import ThemeManager
+from ui.widgets.flow_layout import FlowLayout
 from ui.widgets.scientific_calculator import ScientificCalculatorWidget
 
 
@@ -208,20 +209,26 @@ class StudyWorkspacePage(QWidget):
         title_box.addWidget(subtitle)
         hdr.addLayout(title_box, 1)
 
+        # Header actions wrap under each other on narrow windows instead of
+        # forcing the whole workspace wider than a small laptop screen.
+        actions = QWidget()
+        actions_layout = FlowLayout(actions, margin=0, hSpacing=8, vSpacing=8)
+
         mistake_hub_btn = QPushButton("Mistake Notebook")
         mistake_hub_btn.setObjectName("sw_secondary_btn")
         mistake_hub_btn.clicked.connect(self.open_global_mistakes)
-        hdr.addWidget(mistake_hub_btn)
+        actions_layout.addWidget(mistake_hub_btn)
 
         calc_top_btn = QPushButton("🧮 Calculator")
         calc_top_btn.setObjectName("sw_secondary_btn")
         calc_top_btn.clicked.connect(self.toggle_calculator)
-        hdr.addWidget(calc_top_btn)
+        actions_layout.addWidget(calc_top_btn)
 
         add_subj_btn = QPushButton("+ Add Subject")
         add_subj_btn.setObjectName("sw_primary_btn")
         add_subj_btn.clicked.connect(self._add_subject)
-        hdr.addWidget(add_subj_btn)
+        actions_layout.addWidget(add_subj_btn)
+        hdr.addWidget(actions, 0, Qt.AlignmentFlag.AlignTop)
         dl.addLayout(hdr)
 
         # Global Search + Active/Archived Filter + Summary Strip

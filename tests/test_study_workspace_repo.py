@@ -7,7 +7,6 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
-from PySide6.QtGui import QPageSize, QPainter, QPdfWriter
 
 from database.models import (
     CalculatorHistoryEntry,
@@ -33,14 +32,6 @@ def repo(tmp_path: Path):
     instance.close()
     Repository.set_db_path_override(None)
 
-
-def _create_sample_pdf(path: Path, text: str = "Sample study question") -> Path:
-    writer = QPdfWriter(str(path))
-    writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
-    painter = QPainter(writer)
-    painter.drawText(80, 120, text)
-    painter.end()
-    return path
 
 
 def test_default_subjects_and_pps_topics_seed_once(repo):
@@ -112,7 +103,7 @@ def test_legacy_study_subjects_migration_adds_workspace_columns(tmp_path: Path):
         Repository.set_db_path_override(None)
 
 
-def test_full_connected_study_workflow_persistence(repo, qapp, tmp_path: Path):
+def test_full_connected_study_workflow_persistence(repo, qapp, tmp_path: Path, make_text_pdf):
     subjects = repo.ensure_default_workspace_subjects()
     pps = next(s for s in subjects if s.subject_code == "PPS")
     arrays = next(t for t in repo.get_study_topics(pps.id) if t.name == "Arrays")
@@ -130,7 +121,7 @@ def test_full_connected_study_workflow_persistence(repo, qapp, tmp_path: Path):
     assert len(repo.get_study_notes(pps.id, search="zero-based")) == 1
 
     # 2. PDF Import & original preservation
-    src_pdf = _create_sample_pdf(tmp_path / "pps_lab.pdf", "Q61. Find Array Length in C")
+    src_pdf = make_text_pdf(tmp_path / "pps_lab.pdf", "Q61. Find Array Length in C")
     original_bytes = src_pdf.read_bytes()
     doc = repo.import_study_pdf(pps.id, src_pdf, title="PPS Question Bank", topic_id=arrays.id)
     assert doc.id is not None

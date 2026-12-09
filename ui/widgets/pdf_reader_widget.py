@@ -40,6 +40,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ui.widgets.flow_layout import FlowLayout
+
 from database.models import StudyDocument, StudyPdfAnnotation
 from database.repository import Repository
 
@@ -299,9 +301,9 @@ class PdfReaderWidget(QWidget):
         bar1.addWidget(self._remove_pdf_btn)
         root.addLayout(bar1)
 
-        # Row 2: Page nav, zoom, search, annotations
-        bar2 = QHBoxLayout()
-        bar2.setSpacing(6)
+        # Row 2: Page nav, zoom, search. Wraps onto extra lines on narrow
+        # windows or large system fonts instead of forcing the page wider.
+        bar2 = FlowLayout(hSpacing=6, vSpacing=6)
 
         self._prev_btn = QPushButton("◀")
         self._prev_btn.setObjectName("sw_secondary_btn")
@@ -350,8 +352,9 @@ class PdfReaderWidget(QWidget):
 
         self._search_edit = QLineEdit()
         self._search_edit.setPlaceholderText("Search inside PDF...")
+        self._search_edit.setMinimumWidth(160)
         self._search_edit.returnPressed.connect(self.search_text)
-        bar2.addWidget(self._search_edit, 1)
+        bar2.addWidget(self._search_edit)
 
         search_next_btn = QPushButton("Find")
         search_next_btn.setObjectName("sw_secondary_btn")
@@ -364,8 +367,7 @@ class PdfReaderWidget(QWidget):
         root.addLayout(bar2)
 
         # Row 3: Study annotation tools (Highlight color, highlight action, bookmark, note, extract question)
-        bar3 = QHBoxLayout()
-        bar3.setSpacing(6)
+        bar3 = FlowLayout(hSpacing=6, vSpacing=6)
 
         self._hl_color_combo = QComboBox()
         for cname, cval in _HIGHLIGHT_COLORS:
@@ -394,7 +396,6 @@ class PdfReaderWidget(QWidget):
         self._make_q_btn.setObjectName("sw_primary_btn")
         self._make_q_btn.clicked.connect(self._emit_create_question_from_selection)
         bar3.addWidget(self._make_q_btn)
-        bar3.addStretch()
         root.addLayout(bar3)
 
         # Splitter: PDF Canvas + Bookmarks/Highlights drawer
@@ -417,8 +418,9 @@ class PdfReaderWidget(QWidget):
         dl.setContentsMargins(10, 8, 10, 8)
         dl.setSpacing(4)
         dl_hdr = QHBoxLayout()
-        dl_hdr.addWidget(QLabel("Bookmarks, Highlights & Page Annotations (click to jump)"))
-        dl_hdr.addStretch()
+        dl_title = QLabel("Bookmarks, Highlights & Page Annotations (click to jump)")
+        dl_title.setWordWrap(True)
+        dl_hdr.addWidget(dl_title, 1)
         del_ann_btn = QPushButton("Delete Selected")
         del_ann_btn.setObjectName("sw_secondary_btn")
         del_ann_btn.clicked.connect(self._delete_selected_annotation)

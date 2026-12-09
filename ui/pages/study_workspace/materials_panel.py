@@ -25,6 +25,7 @@ from ui.pages.study_workspace._style import clear_layout, make_status_pill
 from ui.pages.study_workspace.formula_panel import FormulaLibraryPanel
 from ui.pages.study_workspace.notes_panel import SubjectNotesPanel
 from ui.pages.study_workspace.pdf_questions_panel import PdfQuestionsPanel
+from ui.widgets.flow_layout import FlowLayout
 
 
 def _fmt_size(num_bytes: int) -> str:
@@ -68,9 +69,9 @@ class MaterialsSectionPanel(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(10)
 
-        # Compact inline sub-section switcher (no heavy nested tab chrome)
-        bar = QHBoxLayout()
-        bar.setSpacing(6)
+        # Compact inline sub-section switcher (no heavy nested tab chrome).
+        # Wraps on narrow windows so the counts never force the page wider.
+        bar = FlowLayout(hSpacing=6, vSpacing=6)
         self._btn_group = QButtonGroup(self)
         self._btn_group.setExclusive(True)
 
@@ -89,7 +90,6 @@ class MaterialsSectionPanel(QWidget):
             self._sub_btns[idx] = btn
             bar.addWidget(btn)
 
-        bar.addStretch()
         upload_quick = QPushButton("+ Upload PDF")
         upload_quick.setObjectName("sw_secondary_btn")
         upload_quick.clicked.connect(self._upload_pdf)
@@ -113,6 +113,7 @@ class MaterialsSectionPanel(QWidget):
         bl.setContentsMargins(12, 8, 12, 8)
         self._created_lbl = QLabel("Question added to Practice library.")
         self._created_lbl.setObjectName("sw_hint")
+        self._created_lbl.setWordWrap(True)
         bl.addWidget(self._created_lbl, 1)
         jump_btn = QPushButton("Open in Practice →")
         jump_btn.setObjectName("sw_primary_btn")

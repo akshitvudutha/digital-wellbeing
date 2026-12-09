@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from database.repository import Repository
 from ui.pages.study_workspace._style import clear_layout, make_status_pill
 from ui.pages.study_workspace.mistake_panel import MistakeNotebookPanel
+from ui.widgets.flow_layout import FlowLayout
 
 
 class RevisionSectionPanel(QWidget):
@@ -47,8 +48,8 @@ class RevisionSectionPanel(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(10)
 
-        bar = QHBoxLayout()
-        bar.setSpacing(6)
+        # Wraps on narrow windows so the counts never force the page wider.
+        bar = FlowLayout(hSpacing=6, vSpacing=6)
         self._btn_group = QButtonGroup(self)
         self._btn_group.setExclusive(True)
 
@@ -66,7 +67,6 @@ class RevisionSectionPanel(QWidget):
         self._btn_group.addButton(self._mistakes_btn, self.SUB_MISTAKES)
         bar.addWidget(self._mistakes_btn)
 
-        bar.addStretch()
         self._summary_lbl = QLabel("All caught up")
         self._summary_lbl.setObjectName("sw_code_badge")
         bar.addWidget(self._summary_lbl)

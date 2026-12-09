@@ -57,7 +57,23 @@ class FlowLayout(QLayout):
         self.doLayout(rect, False)
 
     def sizeHint(self) -> QSize:
-        return self.minimumSize()
+        """Preferred size: every item on one line. minimumSize() is the wrapped floor."""
+        space_x = self.horizontalSpacing()
+        if space_x == -1:
+            space_x = 10
+        width = 0
+        height = 0
+        for item in self._item_list:
+            hint = item.sizeHint()
+            width += hint.width()
+            height = max(height, hint.height())
+        if self._item_list:
+            width += space_x * (len(self._item_list) - 1)
+        margins = self.contentsMargins()
+        return QSize(
+            width + margins.left() + margins.right(),
+            height + margins.top() + margins.bottom(),
+        )
 
     def minimumSize(self) -> QSize:
         size = QSize()
