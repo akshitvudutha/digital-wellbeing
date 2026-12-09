@@ -188,3 +188,77 @@ class TestFocusManagerPINFlow:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class _DictRepo:
+    def __init__(self):
+        self.data = {}
+
+    def get_setting(self, key):
+        return self.data.get(key)
+
+    def set_setting(self, key, value):
+        self.data[key] = value
+
+
+class _Clock:
+    def __init__(self):
+        self.now = 1_000_000.0
+
+    def __call__(self):
+        return self.now
+
+
+class TestPINAttemptLimit:
+    def _manager(self):
+        from protection.pin import PINManager
+        repo, clock = _DictRepo(), _Clock()
+        pm = PINManager(repo, clock=clock)
+        assert pm.set_pin("2468")
+        return pm, repo, clock
+
+    def test_lockout_after_free_attempts_blocks_even_correct_pin(self):
+        from protection.pin import FREE_ATTEMPTS, BASE_LOCKOUT_S
+        pm, _repo, clock = self._manager()
+        for _ in range(FREE_ATTEMPTS - 1):
+            assert pm.verify_pin("0000") is False
+            assert pm.lockout_remaining_seconds() == 0
+        assert pm.verify_pin("0000") is False
+        assert pm.lockout_remaining_seconds() == BASE_LOCKOUT_S
+        assert pm.verify_pin("2468") is False
+        assert "Too many wrong attempts" in pm.failure_message()
+
+        clock.now += BASE_LOCKOUT_S
+        assert pm.verify_pin("2468") is True
+        assert pm.failure_message() == "Incorrect PIN. Try again."
+
+    def test_lockout_doubles_and_is_capped(self):
+        from protection.pin import FREE_ATTEMPTS, BASE_LOCKOUT_S, MAX_LOCKOUT_S
+        pm, _repo, clock = self._manager()
+        for _ in range(FREE_ATTEMPTS):
+            pm.verify_pin("0000")
+        clock.now += BASE_LOCKOUT_S
+        pm.verify_pin("0000")
+        assert pm.lockout_remaining_seconds() == BASE_LOCKOUT_S * 2
+        for _ in range(20):
+            clock.now += MAX_LOCKOUT_S
+            pm.verify_pin("0000")
+        assert pm.lockout_remaining_seconds() == MAX_LOCKOUT_S
+
+    def test_lockout_survives_new_manager_instance(self):
+        from protection.pin import FREE_ATTEMPTS, PINManager
+        pm, repo, clock = self._manager()
+        for _ in range(FREE_ATTEMPTS):
+            pm.verify_pin("0000")
+        restarted = PINManager(repo, clock=clock)
+        assert restarted.lockout_remaining_seconds() > 0
+        assert restarted.verify_pin("2468") is False
+
+    def test_success_resets_failure_count(self):
+        from protection.pin import FREE_ATTEMPTS
+        pm, _repo, _clock = self._manager()
+        for _ in range(FREE_ATTEMPTS - 1):
+            pm.verify_pin("0000")
+        assert pm.verify_pin("2468") is True
+        assert pm.verify_pin("0000") is False
+        assert pm.lockout_remaining_seconds() == 0

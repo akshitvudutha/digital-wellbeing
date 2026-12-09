@@ -363,5 +363,5 @@ class PinOverrideDialog(QDialog):
             self.override_granted.emit(self.process_name, minutes)
             self.accept()
         else:
-            self.error_lbl.setText("Incorrect PIN")
+            self.error_lbl.setText(self._pin_manager.failure_message())
             self.pin_input.clear()

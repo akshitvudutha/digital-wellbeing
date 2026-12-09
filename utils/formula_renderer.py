@@ -9,6 +9,8 @@ from PySide6.QtCore import QByteArray, Qt
 from PySide6.QtGui import QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
+from core.logger import logger
+
 
 _SVG_CACHE: OrderedDict[tuple[str, str, int], bytes] = OrderedDict()
 _MAX_CACHE = 256
@@ -72,7 +74,12 @@ def render_formula_svg(expression: str, color: str = "#F8FAFC", dpi: int = 150) 
         if len(_SVG_CACHE) > _MAX_CACHE:
             _SVG_CACHE.popitem(last=False)
         return svg_bytes
-    except Exception:
+    except ImportError as exc:
+        logger.warning("Formula rendering unavailable (matplotlib not installed): %s", exc)
+        return None
+    except Exception as exc:
+        # Usually malformed user mathtext; the caller falls back to plain text.
+        logger.debug("Formula render failed for %r: %s", normalized, exc)
         return None
 
 

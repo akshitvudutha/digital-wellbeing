@@ -116,22 +116,15 @@ def main() -> None:
         sys.exit(0 if success else 1)
 
     logger.info("[LIFECYCLE] Starting Notch GUI Application (main.py entry)")
-    FOCUS_ENFORCEMENT_BUILD_MARKER = "FOCUS-V3-1-4-CLOSE-TAB"
-    logger.info(f"[DIAGNOSTICS] {FOCUS_ENFORCEMENT_BUILD_MARKER}")
-    
+
     try:
         from ui.app import DigitalWellbeingApp
         from utils.debug_lifecycle import log_lifecycle_state
-        
+        import os
+
         log_lifecycle_state("main.py: before DigitalWellbeingApp instantiation")
         app = DigitalWellbeingApp(start_minimized=args.background)
-        
-        import datetime
-        import sys
-        import os
-        import os
-        
-        logger.info(f"[DEBUG BUILD] Build timestamp: {datetime.datetime.now().isoformat()}")
+
         logger.info(f"EXECUTABLE PATH: {sys.executable}")
         logger.info(f"FILE PATH: {__file__}")
         logger.info(f"CWD: {os.getcwd()}")

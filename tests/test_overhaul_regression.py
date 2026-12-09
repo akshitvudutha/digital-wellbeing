@@ -210,10 +210,13 @@ class TestWebsiteBlockingRegression:
 
     def test_18_website_blocking_failure_handled_safely(self, temp_hosts):
         blocker = WebsiteBlocker(temp_hosts)
-        with patch.object(Path, "write_text", side_effect=PermissionError("Admin Required")):
+        original = temp_hosts.read_text(encoding="utf-8")
+        with patch.object(WebsiteBlocker, "_write_hosts", side_effect=PermissionError("Admin Required")):
             ok, msg = blocker.block_websites(["youtube.com"])
             assert ok is False
             assert "Administrator" in msg or "Permission denied" in msg
+            assert blocker.last_failure_needs_elevation is True
+        assert temp_hosts.read_text(encoding="utf-8") == original
 
 
 # ==============================================================================

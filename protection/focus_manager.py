@@ -6,7 +6,8 @@ Enforcement model:
     Only recognized user-facing apps that are NOT on the allowlist are blocked.
     System/Background apps are always allowed.
   - Custom: BLOCKLIST mode.
-  - No hosts/DNS/proxy modifications.
+  - Websites: blocked through the hosts file (WebsiteBlocker). When Notch lacks
+    write access, a UAC-elevated helper (utils.elevate) applies/removes the block.
 """
 from __future__ import annotations
 
@@ -84,6 +85,53 @@ class FocusManager(QObject):
         logger.warning("[FOCUS] Unknown elevated helper action: %s", action)
         return False
 
+    # ------------------------------------------------------------------
+    # Hosts-file blocking with UAC fallback
+    # ------------------------------------------------------------------
+
+    def _apply_website_block(self, websites: List[str]) -> None:
+        """Block websites via the hosts file, asking for UAC elevation when needed."""
+        success, msg = self._website_blocker.block_websites(websites)
+        logger.info(f"[FOCUS] Website blocking: {msg}")
+        if success or not getattr(self._website_blocker, "last_failure_needs_elevation", False):
+            return
+
+        from utils.elevate import run_elevated_hosts_action_async
+
+        domains = list(websites)
+
+        def done(ok: bool) -> None:
+            if ok and self._is_active and not self._is_paused:
+                self._website_blocker.note_external_block(domains)
+                logger.info("[FOCUS] Website blocking applied through elevated helper.")
+            elif not ok:
+                logger.warning(
+                    "[FOCUS] Website blocking unavailable without administrator approval; "
+                    "browser tab enforcement remains active."
+                )
+
+        run_elevated_hosts_action_async("apply", domains, callback=done)
+
+    def _remove_website_block(self) -> None:
+        """Remove the Notch hosts block, asking for UAC elevation when needed."""
+        success, msg = self._website_blocker.unblock_all()
+        if success or not getattr(self._website_blocker, "last_failure_needs_elevation", False):
+            return
+
+        from utils.elevate import run_elevated_hosts_action_async
+
+        def done(ok: bool) -> None:
+            if ok:
+                self._website_blocker.note_external_unblock()
+                logger.info("[FOCUS] Website block removed through elevated helper.")
+            else:
+                logger.warning(
+                    "[FOCUS] Could not remove the website block without administrator approval; "
+                    "it will be retried on the next launch."
+                )
+
+        run_elevated_hosts_action_async("remove", callback=done)
+
     def __init__(self, repo: Repository, parent=None):
         super().__init__(parent)
         self._repo = repo
@@ -101,7 +149,10 @@ class FocusManager(QObject):
         self._last_blocked_feedback: Dict[str, float] = {}
         self._suppressed_blocked_apps: Dict[str, float] = {}
         self._website_blocker = WebsiteBlocker()
-        self._website_blocker.cleanup_orphaned_blocks()
+        if self._website_blocker.cleanup_orphaned_blocks() and getattr(
+            self._website_blocker, "last_failure_needs_elevation", False
+        ):
+            self._remove_website_block()
 
         self._mode: str = self._repo.get_setting("focus_current_mode") or "custom"
         self._mode_apps: Dict[str, List[str]] = {
@@ -368,8 +419,7 @@ class FocusManager(QObject):
 
         # Activate website blocking if configured
         if self.current_mode_websites:
-            success, msg = self._website_blocker.block_websites(self.current_mode_websites)
-            logger.info(f"[FOCUS] Website blocking activated: {msg}")
+            self._apply_website_block(self.current_mode_websites)
 
         # Run an immediate enforcement scan before the first timer tick
         self._run_enforcement_scan()
@@ -400,7 +450,7 @@ class FocusManager(QObject):
 
         self._is_paused = True
         self._timer.stop()
-        self._website_blocker.unblock_all()
+        self._remove_website_block()
         self.focus_paused.emit()
         logger.info(f"[FOCUS] Session paused with {self._seconds_remaining}s remaining.")
         return True
@@ -422,7 +472,7 @@ class FocusManager(QObject):
         self._paused_remaining_seconds = None
         self._is_paused = False
         if self.current_mode_websites:
-            self._website_blocker.block_websites(self.current_mode_websites)
+            self._apply_website_block(self.current_mode_websites)
 
         self._timer.start()
         self._run_enforcement_scan()
@@ -498,7 +548,7 @@ class FocusManager(QObject):
         self._deadline = None
         self._paused_remaining_seconds = None
         self._timer.stop()
-        self._website_blocker.unblock_all()
+        self._remove_website_block()
         self.focus_state_changed.emit(False)
         logger.info("[FOCUS] Session stopped.")
         return True

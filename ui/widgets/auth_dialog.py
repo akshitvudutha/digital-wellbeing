@@ -486,6 +486,6 @@ class AppLockerAuthDialog(QDialog):
         if self._pin_manager.verify_pin(pin):
             self.accept()
         else:
-            self._pin_error_lbl.setText("Incorrect PIN. Try again.")
+            self._pin_error_lbl.setText(self._pin_manager.failure_message())
             self._pin_input.clear()
             self._pin_input.setFocus()

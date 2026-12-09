@@ -6,6 +6,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from core.logger import logger
+
 from database.models import (
     CalculatorHistoryEntry,
     StudyCodeAttempt,
@@ -508,7 +510,11 @@ class StudyWorkspaceRepositoryMixin:
                 from pypdf import PdfReader
                 reader = PdfReader(str(self._study_storage.resolve(rel_path)))
                 page_count = len(reader.pages)
-            except Exception:
+            except ImportError as exc:
+                logger.warning("PDF page count unavailable (pypdf not installed): %s", exc)
+                page_count = 0
+            except Exception as exc:
+                logger.warning("Could not read page count for %s: %s", original_name, exc)
                 page_count = 0
 
         doc = StudyDocument(

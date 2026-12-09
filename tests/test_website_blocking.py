@@ -191,3 +191,39 @@ class TestFocusManagerWebsiteIntegration:
         removed = fm.remove_mode_website("study", test_domain)
         assert removed is True
         assert test_domain not in fm.get_mode_websites("study")
+
+
+class TestAtomicHostsWrite:
+    def test_block_and_unblock_leave_no_temp_file(self, temp_hosts_file):
+        blocker = WebsiteBlocker(hosts_path=temp_hosts_file)
+        with patch.object(WebsiteBlocker, "flush_dns", return_value=True):
+            ok, _ = blocker.block_websites(["youtube.com"])
+            assert ok
+            assert BLOCK_HEADER in temp_hosts_file.read_text(encoding="utf-8")
+            ok, _ = blocker.unblock_all()
+            assert ok
+        content = temp_hosts_file.read_text(encoding="utf-8")
+        assert BLOCK_HEADER not in content
+        assert "myrouter.local" in content
+        assert not temp_hosts_file.with_name(temp_hosts_file.name + ".notch.tmp").exists()
+
+    def test_falls_back_to_in_place_write_when_swap_is_locked(self, temp_hosts_file):
+        blocker = WebsiteBlocker(hosts_path=temp_hosts_file)
+        with patch.object(WebsiteBlocker, "flush_dns", return_value=True), \
+                patch("protection.website_blocker.os.replace", side_effect=PermissionError("locked")), \
+                patch("protection.website_blocker.time.sleep"):
+            ok, _ = blocker.block_websites(["reddit.com"])
+        assert ok
+        content = temp_hosts_file.read_text(encoding="utf-8")
+        assert "127.0.0.1 reddit.com" in content
+        assert "myrouter.local" in content
+        assert not temp_hosts_file.with_name(temp_hosts_file.name + ".notch.tmp").exists()
+
+    def test_permission_denied_reports_failure_and_keeps_hosts(self, temp_hosts_file):
+        blocker = WebsiteBlocker(hosts_path=temp_hosts_file)
+        original = temp_hosts_file.read_text(encoding="utf-8")
+        with patch("builtins.open", side_effect=PermissionError("denied")):
+            ok, msg = blocker.block_websites(["youtube.com"])
+        assert not ok
+        assert "Administrator" in msg
+        assert temp_hosts_file.read_text(encoding="utf-8") == original

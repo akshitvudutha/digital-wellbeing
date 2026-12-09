@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 import ctypes
 from pathlib import Path
 from typing import List, Set, Tuple, Optional
@@ -58,6 +59,9 @@ class WebsiteBlocker:
         self._hosts_path = hosts_path or HOSTS_PATH_DEFAULT
         self._backup_path = self._hosts_path.with_name("hosts.nyw.bak")
         self._active_domains: Set[str] = set()
+        # True when the last block/unblock failed only because this process lacks
+        # administrator rights; callers can then retry through utils.elevate.
+        self.last_failure_needs_elevation: bool = False
 
     @property
     def hosts_path(self) -> Path:
@@ -131,6 +135,7 @@ class WebsiteBlocker:
         Flushes DNS resolver cache immediately.
         Returns (success: bool, message: str).
         """
+        self.last_failure_needs_elevation = False
         if not websites:
             self.unblock_all()
             return True, "No websites to block"
@@ -147,6 +152,7 @@ class WebsiteBlocker:
                 existing_content = self._hosts_path.read_text(encoding="utf-8", errors="replace")
         except PermissionError as p_exc:
             logger.warning(f"[WEBSITE_BLOCKER] Permission denied reading hosts file: {p_exc}")
+            self.last_failure_needs_elevation = True
             return False, "Permission denied: administrator privileges required to modify hosts file"
         except Exception as exc:
             logger.warning(f"[WEBSITE_BLOCKER] Failed to read hosts file: {exc}")
@@ -175,13 +181,14 @@ class WebsiteBlocker:
                 except Exception as b_exc:
                     logger.debug(f"[WEBSITE_BLOCKER] Could not create backup: {b_exc}")
 
-            self._hosts_path.write_text(new_content, encoding="utf-8")
+            self._write_hosts(new_content)
             self._active_domains = all_domains
             self.flush_dns()
             logger.info(f"[WEBSITE_BLOCKER] Successfully blocked {len(all_domains)} domain entries.")
             return True, f"Blocked {len(all_domains)} domains"
         except (PermissionError, OSError) as p_exc:
             logger.warning(f"[WEBSITE_BLOCKER] Permission denied when writing to hosts file: {p_exc}")
+            self.last_failure_needs_elevation = isinstance(p_exc, PermissionError)
             return False, "Administrator privileges required to modify hosts file"
         except Exception as exc:
             logger.warning(f"[WEBSITE_BLOCKER] Unexpected error writing hosts file: {exc}")
@@ -191,6 +198,7 @@ class WebsiteBlocker:
         """
         Removes the Notch delimited block from the hosts file and flushes DNS cache.
         """
+        self.last_failure_needs_elevation = False
         try:
             if not self._hosts_path.exists():
                 self._active_domains.clear()
@@ -202,17 +210,62 @@ class WebsiteBlocker:
                 return True, "No Notch block found"
 
             cleaned_content = self._strip_notch_block(content)
-            self._hosts_path.write_text(cleaned_content, encoding="utf-8")
+            self._write_hosts(cleaned_content)
             self._active_domains.clear()
             self.flush_dns()
             logger.info("[WEBSITE_BLOCKER] Successfully removed Notch website blocks and flushed DNS.")
             return True, "Unblocked all websites"
         except (PermissionError, OSError) as p_exc:
             logger.warning(f"[WEBSITE_BLOCKER] Permission denied when unblocking hosts: {p_exc}")
+            self.last_failure_needs_elevation = isinstance(p_exc, PermissionError)
             return False, "Permission denied"
         except Exception as exc:
             logger.warning(f"[WEBSITE_BLOCKER] Failed to unblock websites: {exc}")
             return False, str(exc)
+
+    def note_external_block(self, websites: List[str]) -> None:
+        """Record domains that the elevated helper blocked on this process's behalf."""
+        self._active_domains = self.expand_domain_variants(websites)
+
+    def note_external_unblock(self) -> None:
+        """Record that the elevated helper removed the Notch block."""
+        self._active_domains.clear()
+
+    def _write_hosts(self, content: str) -> None:
+        """
+        Write the hosts file atomically: write a sibling temp file, fsync it,
+        then swap it in with os.replace so a crash never leaves a half-written
+        hosts file. The DNS Client service and antivirus can briefly hold the
+        hosts file open, which makes the swap fail; after a few retries we fall
+        back to an in-place write so blocking still works.
+        Raises PermissionError/OSError when the process lacks write access.
+        """
+        tmp_path = self._hosts_path.with_name(self._hosts_path.name + ".notch.tmp")
+        try:
+            with open(tmp_path, "w", encoding="utf-8", newline="") as fh:
+                fh.write(content)
+                fh.flush()
+                os.fsync(fh.fileno())
+        except (PermissionError, OSError):
+            tmp_path.unlink(missing_ok=True)
+            raise
+
+        last_exc: Optional[OSError] = None
+        for attempt in range(3):
+            try:
+                os.replace(tmp_path, self._hosts_path)
+                return
+            except OSError as exc:
+                last_exc = exc
+                time.sleep(0.05 * (attempt + 1))
+
+        logger.warning(
+            f"[WEBSITE_BLOCKER] Atomic hosts swap failed ({last_exc}); falling back to in-place write."
+        )
+        try:
+            self._hosts_path.write_text(content, encoding="utf-8")
+        finally:
+            tmp_path.unlink(missing_ok=True)
 
     def _strip_notch_block(self, content: str) -> str:
         """
