@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.7.0] — 2026-12-12
+
+### Added
+- **Student Space** — rebuilt around Today, Timetable, Exams & Deadlines and Insights tabs, with its own settings view for study blocking rules and session transitions.
+- **Show Student Tools** setting — hides the STUDY sidebar section for non-students; onboarding offers "Not a student? Skip".
+
 ### Security
 - PIN entry now locks out after 5 wrong attempts, with an exponentially growing wait (30 s up to 15 min) that survives restarts; PIN comparison is constant-time.
 
@@ -15,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hosts-file updates are written atomically (temp file + swap) so a crash cannot leave a half-written hosts file.
 
 ### Fixed
+- Student Space Insights no longer paints old rows underneath new ones after a refresh, and "&" now shows in tab and button labels.
 - Study Workspace toolbars (PDF reader, coding, rough notebook, materials, revision and hub header) now wrap on narrow windows and large system fonts instead of forcing the window wider than a 1024px laptop screen.
 - Missing optional dependencies (pypdf, matplotlib) and unreadable PDFs are now logged instead of failing silently.
 - Replaced overlapping mouse-retained Qt button/tab focus rectangles with shared, theme-aware keyboard focus indicators while preserving selected-state styling.
