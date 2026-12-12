@@ -76,22 +76,22 @@ export function Navbar() {
         {/* Center: Navigation Links */}
         <div className="hidden md:flex items-center gap-6 text-xs font-medium text-slate-700 dark:text-foreground/70">
           <Link
-            href="#product"
+            href="#features"
             className="hover:text-slate-950 dark:hover:text-foreground transition-colors duration-200"
           >
-            Product
+            Features
           </Link>
           <Link
-            href="#capabilities"
+            href="#study"
             className="hover:text-slate-950 dark:hover:text-foreground transition-colors duration-200"
           >
-            Capabilities
+            Study tools
           </Link>
           <Link
-            href="#themes"
+            href="#library"
             className="hover:text-slate-950 dark:hover:text-foreground transition-colors duration-200"
           >
-            Themes
+            Library
           </Link>
           <Link
             href="#privacy"

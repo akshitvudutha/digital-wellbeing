@@ -46,23 +46,23 @@ export function Footer() {
             </p>
             <ul className="space-y-2 text-xs text-slate-700 dark:text-foreground/75">
               <li>
-                <Link href="#product" className="hover:text-slate-950 dark:hover:text-white transition-colors">
-                  Experience
+                <Link href="#features" className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                  Features
                 </Link>
               </li>
               <li>
-                <Link href="#capabilities" className="hover:text-slate-950 dark:hover:text-white transition-colors">
-                  Capabilities
+                <Link href="#study" className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                  Study tools
                 </Link>
               </li>
               <li>
-                <Link href="#philosophy" className="hover:text-slate-950 dark:hover:text-white transition-colors">
-                  Philosophy
+                <Link href="#library" className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                  Library
                 </Link>
               </li>
               <li>
                 <Link href="#privacy" className="hover:text-slate-950 dark:hover:text-white transition-colors">
-                  Privacy Declaration
+                  Privacy
                 </Link>
               </li>
               <li>
