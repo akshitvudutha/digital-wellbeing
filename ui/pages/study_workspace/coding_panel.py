@@ -94,7 +94,7 @@ _SAMPLE_RE = re.compile(r"^\s*(sample\s+)?(input|output|example|explanation|cons
 def statement_html(q: StudyQuestion) -> str:
     """Readable statement: drops a repeated title line, shows sample I/O as code."""
     tm = ThemeManager.instance()
-    raw = re.sub(r"\s+(?=(sample\s+)?(output|explanation)\s*[:=])", "\n", q.statement or "", flags=re.IGNORECASE)
+    raw = re.sub(r"(?<!sample)\s+(?=(sample\s+)?(output|explanation)\s*[:=])", "\n", q.statement or "", flags=re.IGNORECASE)
     lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
     title = (q.title or "").strip().rstrip(".…").lower()
     if lines and title:
