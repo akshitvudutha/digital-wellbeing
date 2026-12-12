@@ -423,7 +423,7 @@ class ActivityPage(QWidget):
                     row = AppUsageRow(
                         rank=i+1,
                         process_name=app["process_name"],
-                        display_name=app.get("display_name", app["process_name"]),
+                        display_name=app.get("display_name") or get_display_name(app["process_name"]),
                         category=app["category"],
                         duration_s=app["total_s"],
                         max_duration_s=max_dur

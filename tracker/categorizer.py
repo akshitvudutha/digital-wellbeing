@@ -137,4 +137,69 @@ def display_name(process_name: str) -> str:
         "apex": "Apex Legends",
         "r6": "Tom Clancy's Rainbow Six Siege",
     }
-    return overrides.get(name, process_name.removesuffix(".exe").replace("_", " ").replace("-", " ").title())
+    overrides.update({
+        "claude": "Claude",
+        "chatgpt": "ChatGPT",
+        "whatsapp": "WhatsApp",
+        "whatsapp.root": "WhatsApp",
+        "telegram": "Telegram",
+        "notion": "Notion",
+        "obsidian": "Obsidian",
+        "vlc": "VLC",
+        "notepad": "Notepad",
+        "notepad++": "Notepad++",
+        "acrobat": "Adobe Acrobat",
+        "acrord32": "Adobe Acrobat Reader",
+        "applicationframehost": "Windows App",
+        "systemsettings": "Settings",
+        "msedgewebview2": "Microsoft Edge WebView",
+        "opera": "Opera",
+        "opera_gx": "Opera GX",
+        "arc": "Arc",
+        "vivaldi": "Vivaldi",
+        "cursor": "Cursor",
+        "windsurf": "Windsurf",
+        "clion64": "CLion",
+        "webstorm64": "WebStorm",
+        "android studio": "Android Studio",
+        "studio64": "Android Studio",
+        "figma": "Figma",
+        "photoshop": "Adobe Photoshop",
+        "onenote": "OneNote",
+        "msteams": "Microsoft Teams",
+        "ms-teams": "Microsoft Teams",
+        "digitalwellbeing": "Notch",
+        "minecraft": "Minecraft",
+        "javaw": "Java (Minecraft)",
+        "robloxplayerbeta": "Roblox",
+        "gta5": "Grand Theft Auto V",
+        "genshinimpact": "Genshin Impact",
+        "pubg": "PUBG",
+        "tslgame": "PUBG",
+        "bgmi": "BGMI",
+        "overwatch": "Overwatch 2",
+        "eldenring": "Elden Ring",
+    })
+    if name in overrides:
+        return overrides[name]
+    return _prettify_process_name(name)
+
+
+_ENGINE_SUFFIX_RE = re.compile(
+    r"([-_. ]?(win64|win32|x64|x86|64|32)?[-_. ]?(shipping|test|retail|dx11|dx12|vulkan|launcher|client)?)$",
+    re.IGNORECASE,
+)
+
+
+def _prettify_process_name(name: str) -> str:
+    """'VALORANT-Win64-Shipping' -> 'Valorant', 'idea64' -> 'Idea', 'my_app' -> 'My App'."""
+    base = name.strip()
+    for _ in range(3):  # peel stacked suffixes like '-Win64-Shipping'
+        stripped = _ENGINE_SUFFIX_RE.sub("", base).strip("-_. ")
+        if not stripped or stripped == base:
+            break
+        base = stripped
+    base = base or name
+    words = re.split(r"[-_ .]+", base)
+    pretty = " ".join(w if (w.isupper() and len(w) <= 4) else w.capitalize() for w in words if w)
+    return pretty or name

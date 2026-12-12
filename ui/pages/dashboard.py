@@ -11,6 +11,7 @@ import json
 from datetime import date, datetime
 from typing import Callable, Optional
 
+from tracker.categorizer import display_name as get_display_name
 from PySide6.QtCore import Qt, QSize, QTimer, Signal
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
@@ -579,7 +580,7 @@ class DashboardPage(QWidget):
             for app in top_apps[:4]:
                 dur_s = float(app.get("total_s", 0))
                 proc = app["process_name"]
-                name = app.get("display_name", proc)
+                name = app.get("display_name") or get_display_name(proc)
                 formatted_dur = self._engine.format_duration(dur_s)
                 progress_val = dur_s / max(top_duration, 1.0)
 
