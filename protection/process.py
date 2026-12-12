@@ -14,6 +14,10 @@ class ProcessController:
         if not proc_lower.endswith(".exe"):
             proc_lower += ".exe"
 
+        from core.safe_mode import destructive_actions_blocked
+
+        if destructive_actions_blocked(f"terminate process {proc_lower}"):
+            return False
         logger.info(f"ProcessController: Terminating process {proc_lower}")
         my_pid = os.getpid()
         killed_any = False
@@ -44,6 +48,10 @@ class ProcessController:
     @staticmethod
     def close_browser_tab(hwnd: int = 0) -> bool:
         """Gracefully closes the active browser tab without terminating the browser process."""
+        from core.safe_mode import destructive_actions_blocked
+
+        if destructive_actions_blocked("send Ctrl+W to close a browser tab"):
+            return False
         try:
             import win32gui
             import win32con

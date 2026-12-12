@@ -82,6 +82,8 @@ class TestFocusRegression:
         assert fm.seconds_remaining > 0
         fm.stop_focus()
 
+    # The process below is a MagicMock; allow the (fake) kill path under the test safe mode.
+    @__import__("unittest").mock.patch.dict(__import__("os").environ, {"DW_ALLOW_DESTRUCTIVE_IN_TESTS": "1"})
     def test_02_03_blocked_app_detected_and_killed(self):
         fm = FocusManager.instance()
         fm.start_focus(minutes=25, mode="custom")

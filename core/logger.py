@@ -1,12 +1,18 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 
 def get_log_path() -> Path:
+    override = os.environ.get("DW_LOG_PATH")
+    if override:
+        path = Path(override)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return path
     app_data = Path.home() / "AppData" / "Local" / "DigitalWellbeing"
     app_data.mkdir(parents=True, exist_ok=True)
     return app_data / "digital_wellbeing.log"

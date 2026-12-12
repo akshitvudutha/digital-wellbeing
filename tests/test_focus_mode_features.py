@@ -143,7 +143,9 @@ class TestDeepFocusEnforcement:
         assert allowed_brave is True
         mock_proc.kill.assert_not_called()
 
-    def test_unselected_user_facing_app_is_restricted(self, focus_mgr):
+    def test_unselected_user_facing_app_is_restricted(self, focus_mgr, monkeypatch):
+        # Processes are mocks; allow the (fake) kill path under the test safe mode.
+        monkeypatch.setenv("DW_ALLOW_DESTRUCTIVE_IN_TESTS", "1")
         focus_mgr.set_mode("deep")
         focus_mgr.save_mode_apps("deep", ["code.exe"])  # Only code.exe allowed
         mock_proc = MagicMock()
@@ -258,7 +260,9 @@ class TestDeepFocusEnforcement:
 class TestPresetModes:
     """Tests Study, Work, and Movie presets."""
 
-    def test_study_preset_behavior(self, focus_mgr):
+    def test_study_preset_behavior(self, focus_mgr, monkeypatch):
+        # Processes are mocks; allow the (fake) kill path under the test safe mode.
+        monkeypatch.setenv("DW_ALLOW_DESTRUCTIVE_IN_TESTS", "1")
         focus_mgr.set_mode("study")
         assert focus_mgr.current_mode == "study"
         # Can customize and allow applications
@@ -324,7 +328,9 @@ class TestPresetModes:
 class TestCustomMode:
     """Tests Custom mode backward compatibility (Blocklist mode)."""
 
-    def test_custom_focus_still_works_as_blocklist(self, focus_mgr):
+    def test_custom_focus_still_works_as_blocklist(self, focus_mgr, monkeypatch):
+        # Processes are mocks; allow the (fake) kill path under the test safe mode.
+        monkeypatch.setenv("DW_ALLOW_DESTRUCTIVE_IN_TESTS", "1")
         focus_mgr.set_mode("custom")
         assert focus_mgr.current_mode == "custom"
         # In custom mode, apps list represents blocked applications

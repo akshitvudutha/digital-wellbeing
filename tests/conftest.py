@@ -1,9 +1,48 @@
 """Keep automated desktop tests isolated from user data and Windows hosts."""
 from __future__ import annotations
 
+import os
 import sys
+import tempfile
+
+# Set before any app module is imported: tests must never write the real Notch
+# log, and every destructive OS action must stay in safe mode.
+os.environ["DW_TEST_MODE"] = "1"
+os.environ.setdefault("DW_LOG_PATH", os.path.join(tempfile.gettempdir(), "notch_tests", "test_run.log"))
+
+import psutil
 import pytest
 from PySide6.QtWidgets import QApplication
+
+
+@pytest.fixture(autouse=True)
+def never_touch_real_processes(monkeypatch):
+    """Belt and braces: tests may only kill processes they started themselves."""
+    me = os.getpid()
+    real_kill, real_terminate = psutil.Process.kill, psutil.Process.terminate
+
+    def _own_child(proc) -> bool:
+        try:
+            return proc.pid in {c.pid for c in psutil.Process(me).children(recursive=True)}
+        except Exception:
+            return False
+
+    def guarded(real):
+        def _call(self, *a, **k):
+            if _own_child(self):
+                return real(self, *a, **k)
+            return None  # refuse silently: never kill the developer's apps
+        return _call
+
+    monkeypatch.setattr(psutil.Process, "kill", guarded(real_kill))
+    monkeypatch.setattr(psutil.Process, "terminate", guarded(real_terminate))
+    try:
+        import win32api
+
+        monkeypatch.setattr(win32api, "keybd_event", lambda *a, **k: None)
+    except ImportError:
+        pass
+    yield
 
 
 @pytest.fixture(scope="session")

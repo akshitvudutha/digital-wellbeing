@@ -124,6 +124,11 @@ class ShutdownManager:
         self._run_hooks()
         logger.info("[SLEEPGUARD_ACTION] Pre-shutdown hooks completed.")
 
+        from core.safe_mode import destructive_actions_blocked
+
+        if destructive_actions_blocked(f"power action '{action}'"):
+            return False
+
         if action == "shutdown":
             return self._execute_shutdown()
         elif action == "sleep":
@@ -170,6 +175,10 @@ class ShutdownManager:
 
     @staticmethod
     def _execute_shutdown() -> bool:
+        from core.safe_mode import destructive_actions_blocked
+
+        if destructive_actions_blocked("shutdown (direct)"):
+            return False
         ts = datetime.now().isoformat()
         logger.warning("[SLEEPGUARD_ACTION] Executing SHUTDOWN at %s", ts)
         
@@ -205,6 +214,10 @@ class ShutdownManager:
 
     @staticmethod
     def _execute_sleep() -> bool:
+        from core.safe_mode import destructive_actions_blocked
+
+        if destructive_actions_blocked("sleep (direct)"):
+            return False
         ts = datetime.now().isoformat()
         logger.info("[SLEEPGUARD_ACTION] Executing SLEEP (suspend) at %s", ts)
         
@@ -232,6 +245,10 @@ class ShutdownManager:
 
     @staticmethod
     def _execute_hibernate() -> bool:
+        from core.safe_mode import destructive_actions_blocked
+
+        if destructive_actions_blocked("hibernate (direct)"):
+            return False
         ts = datetime.now().isoformat()
         logger.info("[SLEEPGUARD_ACTION] Executing HIBERNATE at %s", ts)
         if not _enable_shutdown_privilege():
@@ -256,6 +273,10 @@ class ShutdownManager:
 
     @staticmethod
     def _execute_lock() -> bool:
+        from core.safe_mode import destructive_actions_blocked
+
+        if destructive_actions_blocked("lock (direct)"):
+            return False
         ts = datetime.now().isoformat()
         logger.info("[SLEEPGUARD_ACTION] Executing LOCK at %s", ts)
         try:

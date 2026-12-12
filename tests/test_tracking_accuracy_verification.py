@@ -313,6 +313,9 @@ def test_computer_sleep_event_and_resume_clean_boundary(clean_repo):
     today = date.today()
 
     now = datetime.now()
+    # The simulated resume (now + 1h40m) can cross midnight, so totals are summed
+    # over yesterday..tomorrow instead of assuming everything lands on today.
+    span = (today - timedelta(days=1), today + timedelta(days=1))
     t_active = now - timedelta(minutes=30)
     from tracker.foreground import ForegroundApp
     fg = ForegroundApp(process_name="msedge.exe", exe_path="msedge.exe", pid=2002, window_title="Research", hwnd=2002)
@@ -327,8 +330,8 @@ def test_computer_sleep_event_and_resume_clean_boundary(clean_repo):
     assert tracker._paused is True
 
     # Check that approximately 30 minutes (1800s +- 2s) was recorded
-    totals = clean_repo.get_daily_totals_for_range(today, today)
-    assert abs(totals[0]["active_s"] - 1800.0) < 2.0
+    totals = clean_repo.get_daily_totals_for_range(*span)
+    assert abs(sum(t["active_s"] for t in totals) - 1800.0) < 2.0
 
     # System resumes at now + 1.5 hours (1.5 hours of sleep time must NOT be recorded as active screen time!)
     t_resume = now + timedelta(hours=1, minutes=30)
@@ -340,8 +343,8 @@ def test_computer_sleep_event_and_resume_clean_boundary(clean_repo):
     tracker._end_current_session(reason="close", capped_end_time=t_resume + timedelta(minutes=10))
 
     # Total active time must be 1800s + 600s = 2400s (40m +- 2s)
-    totals_after = clean_repo.get_daily_totals_for_range(today, today)
-    assert abs(totals_after[0]["active_s"] - 2400.0) < 2.0
+    totals_after = clean_repo.get_daily_totals_for_range(*span)
+    assert abs(sum(t["active_s"] for t in totals_after) - 2400.0) < 2.0
 
 
 def test_system_ignored_processes_excluded_from_tracking():

@@ -204,6 +204,8 @@ def test_power_executor_exception_is_logged_and_reported_as_failure(
 
 
 def test_shutdown_manager_maps_each_action_to_its_handler(monkeypatch):
+    # Executors are faked below; opt in to reaching them under the test safe mode.
+    monkeypatch.setenv("DW_ALLOW_DESTRUCTIVE_IN_TESTS", "1")
     manager = ShutdownManager()
     handled: list[str] = []
 
@@ -221,6 +223,8 @@ def test_shutdown_manager_maps_each_action_to_its_handler(monkeypatch):
 
 
 def test_shutdown_command_failure_is_detected(monkeypatch, caplog):
+    # Executors are faked below; opt in to reaching them under the test safe mode.
+    monkeypatch.setenv("DW_ALLOW_DESTRUCTIVE_IN_TESTS", "1")
     command: list[object] = []
 
     def failed_run(*args, **kwargs):
@@ -239,6 +243,8 @@ def test_shutdown_command_failure_is_detected(monkeypatch, caplog):
 
 
 def test_shutdown_command_exception_is_detected(monkeypatch, caplog):
+    # Executors are faked below; opt in to reaching them under the test safe mode.
+    monkeypatch.setenv("DW_ALLOW_DESTRUCTIVE_IN_TESTS", "1")
     def failing_run(*args, **kwargs):
         raise OSError("simulated launch failure")
 

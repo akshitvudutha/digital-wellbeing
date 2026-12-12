@@ -182,7 +182,9 @@ class TestProcessClassificationRegressionMatrix:
       9. 'Back to Focus' suppression prevents repeated popup loops.
     """
 
-    def test_discord_unallowed_blocks_root_only(self, qapp):
+    def test_discord_unallowed_blocks_root_only(self, qapp, monkeypatch):
+        # Processes here are MagicMocks; allow the (fake) kill path under safe mode.
+        monkeypatch.setenv("DW_ALLOW_DESTRUCTIVE_IN_TESTS", "1")
         """Verify unallowed Discord blocks the user-facing root application and does not alert child helpers."""
         fm = FocusManager.instance()
         fm.set_mode("study")
@@ -236,7 +238,9 @@ class TestProcessClassificationRegressionMatrix:
 
         fm.app_blocked.disconnect(on_blocked)
 
-    def test_epic_games_launcher_blocked_helper_ignored(self, qapp):
+    def test_epic_games_launcher_blocked_helper_ignored(self, qapp, monkeypatch):
+        # Processes here are MagicMocks; allow the (fake) kill path under safe mode.
+        monkeypatch.setenv("DW_ALLOW_DESTRUCTIVE_IN_TESTS", "1")
         """Verify Epic Games Launcher is blocked while EpicWebHelper is not independently alerted."""
         fm = FocusManager.instance()
         fm.set_mode("study")

@@ -823,8 +823,11 @@ class FocusManager(QObject):
     def _handle_blocked_app(self, proc, p_name: str) -> None:
         try:
             if self._app_block_response == "close":
-                logger.info(f"[FOCUS] Terminating restricted app {p_name}.")
-                proc.kill()
+                from core.safe_mode import destructive_actions_blocked
+
+                if not destructive_actions_blocked(f"focus kill {p_name}"):
+                    logger.info(f"[FOCUS] Terminating restricted app {p_name}.")
+                    proc.kill()
             else:
                 logger.debug(f"[FOCUS] Restricted app in foreground: {p_name}")
 
