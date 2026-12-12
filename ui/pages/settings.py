@@ -32,6 +32,7 @@ class SettingsPage(QWidget):
     manual_update_requested = Signal()
     update_now_requested = Signal()
     update_later_requested = Signal()
+    student_mode_changed = Signal(bool)
 
     def __init__(self, tracker=None, protection_manager=None, parent=None) -> None:
         super().__init__(parent)
@@ -130,6 +131,16 @@ class SettingsPage(QWidget):
             placeholder="Enter your name"
         )
         gen_layout.addWidget(row_name)
+
+        # Student tools (applies immediately, no Save needed)
+        gen_layout.addSpacing(6)
+        gen_layout.addWidget(self._create_section_title("STUDENT TOOLS"))
+        self._student_mode_check, row_student = self._create_toggle_row(
+            "Show Student Tools",
+            "Adds Student Space (timetable, exams, study sessions) and Subjects (notes, PDFs, practice) to the sidebar",
+        )
+        self._student_mode_check.toggled.connect(self._on_student_mode_toggled)
+        gen_layout.addWidget(row_student)
 
         gen_layout.addStretch()
         categories.append(("General", "Startup and window behavior"))
@@ -870,6 +881,12 @@ class SettingsPage(QWidget):
         """)
         self._update_theme_btn_styles()
 
+    def _on_student_mode_toggled(self, enabled: bool) -> None:
+        if getattr(self, "_loading_student_mode", False):
+            return
+        self._sm.student_mode_enabled = enabled
+        self.student_mode_changed.emit(enabled)
+
     def _on_sg_mode_changed(self) -> None:
         is_smart = self._sg_mode_combo.currentData() == "smart"
         self._sg_media_timeout_combo.setEnabled(is_smart)
@@ -882,6 +899,9 @@ class SettingsPage(QWidget):
         self._autostart_check.setChecked(is_autostart_enabled())
         self._minimize_tray_check.setChecked(self._sm.get_bool("minimize_to_tray", False))
         self._display_name_edit.setText(self._sm.display_name)
+        self._loading_student_mode = True
+        self._student_mode_check.setChecked(self._sm.student_mode_enabled)
+        self._loading_student_mode = False
         self._debug_tracking_check.setChecked(self._sm.debug_tracking)
         self._notif_check.setChecked(self._sm.get_bool("notifications_enabled", True))
         self._limit_spin.setValue(self._sm.get_int("daily_limit_minutes", 480))

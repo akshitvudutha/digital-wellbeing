@@ -75,6 +75,9 @@ class DeepWorkController(QObject):
         self._preset = "25/5"
         self._focus_mode = "deep"
         self._strict_mode = False
+        # When False, work/break transition toasts are suppressed; the final
+        # "session complete" toast is always shown.
+        self.transition_notifications = True
 
         self._work_seconds = 25 * 60
         self._break_seconds = 5 * 60
@@ -304,14 +307,15 @@ class DeepWorkController(QObject):
         self.interval_changed.emit(self._current_interval, self._total_intervals)
         self.tick.emit(self._phase_remaining_s, self._phase_duration_s)
 
-        try:
-            self._notifier.notify(
-                f"Deep Work: Interval {self._current_interval} of {self._total_intervals}",
-                f"Focus on: '{self._goal}' ({rem_min} mins). Distractions blocked.",
-                duration=4,
-            )
-        except Exception:
-            pass
+        if self.transition_notifications:
+            try:
+                self._notifier.notify(
+                    f"Deep Work: Interval {self._current_interval} of {self._total_intervals}",
+                    f"Focus on: '{self._goal}' ({rem_min} mins). Distractions blocked.",
+                    duration=4,
+                )
+            except Exception:
+                pass
 
     def _start_break_phase(self, start_at: Optional[float] = None) -> None:
         # Stop Focus Mode restrictions during break
@@ -329,14 +333,15 @@ class DeepWorkController(QObject):
         self.tick.emit(self._phase_remaining_s, self._phase_duration_s)
 
         break_min = max(1, math.ceil(self._break_seconds / 60.0))
-        try:
-            self._notifier.notify(
-                "Work Interval Complete!",
-                f"Great job on '{self._goal}'! Take a {break_min}-minute break to recharge.",
-                duration=5,
-            )
-        except Exception:
-            pass
+        if self.transition_notifications:
+            try:
+                self._notifier.notify(
+                    "Work Interval Complete!",
+                    f"Great job on '{self._goal}'! Take a {break_min}-minute break to recharge.",
+                    duration=5,
+                )
+            except Exception:
+                pass
 
     def _on_tick(self) -> None:
         if not self.is_active or self.is_paused:

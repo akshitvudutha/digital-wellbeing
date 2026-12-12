@@ -884,12 +884,12 @@ class AppTimerPage(QWidget):
         tab_row = QHBoxLayout()
         tab_row.setSpacing(8)
 
-        self._btn_subtab_timers = QPushButton("App & Web Timers")
+        self._btn_subtab_timers = QPushButton("App && Web Timers")
         self._btn_subtab_timers.setObjectName("subtab_active")
         self._btn_subtab_timers.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_subtab_timers.clicked.connect(lambda: self._switch_subtab(0))
 
-        self._btn_subtab_budgets = QPushButton("Daily Budgets & Goals")
+        self._btn_subtab_budgets = QPushButton("Daily Budgets && Goals")
         self._btn_subtab_budgets.setObjectName("subtab_inactive")
         self._btn_subtab_budgets.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_subtab_budgets.clicked.connect(lambda: self._switch_subtab(1))

@@ -245,10 +245,15 @@ def test_student_workspace_does_not_start_with_empty_study_allowlist(repo, qapp)
     )
 
     page._mode_combo.setCurrentIndex(page._mode_combo.findData("revision"))
-    assert "Revision focus profile" in page._active_status.text()
+    assert "Revision blocking rules" in page._active_status.text()
     page._start_btn.click()
     assert controller.is_active is False
-    assert visited_focus == [True]
+    # Student session types keep their blocking rules in Student Space settings,
+    # so the page opens them in place instead of leaving for the Focus page.
+    assert page._stack.currentIndex() == StudentWorkspacePage.VIEW_SETTINGS
+    assert page.current_blocker_profile == "revision"
+    assert "Add at least one allowed app" in page._active_status.text()
+    assert visited_focus == []
 
     page.deleteLater()
     qapp.processEvents()

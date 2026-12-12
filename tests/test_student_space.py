@@ -44,26 +44,28 @@ def repo(tmp_path: Path):
     Repository.set_db_path_override(None)
 
 
-def test_student_space_has_all_8_tabs(repo, qapp):
+def test_student_space_has_four_tabs_and_settings_view(repo, qapp):
     controller = DeepWorkController(repo, focus_mgr=FocusManager(repo), notifier=MagicMock(), clock=FakeClock())
     page = StudentWorkspacePage(repo=repo, controller=controller)
 
-    assert page._seg_control.count() == 8
-    assert page._stack.count() == 8
-
-    # Verify tab labels
-    expected_tabs = [
-        "Overview", "Focus Mode", "Distraction Blocker",
-        "Study Planner", "Daily Goals", "Analytics",
-        "Focus History", "Settings"
-    ]
+    expected_tabs = ["Today", "Timetable", "Exams & Deadlines", "Insights"]
+    assert page._seg_control.count() == len(expected_tabs)
+    assert page._stack.count() == len(expected_tabs) + 1  # + settings view
     for idx, name in enumerate(expected_tabs):
         assert page._seg_control._segments_data[idx][0] == name
 
-    # Test tab switching
-    for idx in range(8):
+    for idx in range(len(expected_tabs)):
         page.switch_to_tab(idx)
         assert page._stack.currentIndex() == idx
+
+    # Settings is reached from the header, hides the tab bar, and "Done" returns.
+    page.switch_to_tab(StudentWorkspacePage.TAB_INSIGHTS)
+    page.open_settings()
+    assert page._stack.currentIndex() == StudentWorkspacePage.VIEW_SETTINGS
+    assert page._seg_control.isHidden()
+    page.close_settings()
+    assert page._stack.currentIndex() == StudentWorkspacePage.TAB_INSIGHTS
+    assert not page._seg_control.isHidden()
 
     page.deleteLater()
     qapp.processEvents()
@@ -74,8 +76,9 @@ def test_student_space_distraction_blocker_integration(repo, qapp):
     controller = DeepWorkController(repo, focus_mgr=focus, notifier=MagicMock(), clock=FakeClock())
     page = StudentWorkspacePage(repo=repo, controller=controller)
 
-    page.switch_to_tab(2)  # Distraction Blocker
-    assert page._stack.currentIndex() == 2
+    page.open_settings(profile="exam_prep")  # Blocking rules live in settings
+    assert page._stack.currentIndex() == StudentWorkspacePage.VIEW_SETTINGS
+    assert page.current_blocker_profile == "exam_prep"
 
     # Verify initial profile
     assert page.current_blocker_profile in ("study", "exam_prep", "online_class", "revision", "deep_work", "reading")
@@ -131,12 +134,12 @@ def test_student_space_daily_goals_and_analytics_from_real_data(repo, qapp):
     assert "Physics" in page._goals_metric_lbl.text() or "achieved" in page._goals_metric_lbl.text()
 
     # Verify analytics tab reflect real metrics
-    page.switch_to_tab(5)  # Analytics
+    page.switch_to_tab(StudentWorkspacePage.TAB_INSIGHTS)
     page._populate_analytics()
     assert page._analytics_kpi_grid.count() > 0
 
     # Verify focus history tab displays the session
-    page.switch_to_tab(6)  # Focus History
+    page.switch_to_tab(StudentWorkspacePage.TAB_INSIGHTS)  # history is part of Insights
     page._populate_history()
     assert "Showing 1 session" in page._history_summary_lbl.text()
 
@@ -164,8 +167,8 @@ def test_student_space_timetable_block_prefills_focus_mode(repo, qapp):
     page = StudentWorkspacePage(repo=repo, controller=controller)
     page._start_study_block(block_id)
 
-    # Should have switched to tab 1 (Focus Mode) and populated values
-    assert page._stack.currentIndex() == 1
+    # Should have switched to Today and populated the session form
+    assert page._stack.currentIndex() == StudentWorkspacePage.TAB_TODAY
     assert page._work_minutes.value() == 45
     assert page._break_minutes.value() == 10
     assert page._intervals.value() == 2

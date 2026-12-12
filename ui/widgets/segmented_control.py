@@ -20,7 +20,9 @@ class SegmentButton(QPushButton):
     """Internal button used inside SegmentedControl with keyboard forwarding."""
 
     def __init__(self, text: str, parent=None):
-        super().__init__(text, parent)
+        # Qt treats a single "&" as a mnemonic marker and hides it, so
+        # "Exams & Deadlines" would render as "Exams  Deadlines".
+        super().__init__(text.replace("&", "&&"), parent)
         self.setCheckable(True)
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))

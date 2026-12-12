@@ -164,7 +164,7 @@ class StudentOnboardingDialog(QDialog):
         nav_row = QHBoxLayout()
         nav_row.setSpacing(12)
 
-        self._skip_btn = QPushButton("Skip for now")
+        self._skip_btn = QPushButton("Not a student? Skip")
         self._skip_btn.setObjectName("onboarding_skip_btn")
         self._skip_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._skip_btn.clicked.connect(self._on_skip)
@@ -391,7 +391,7 @@ class StudentOnboardingDialog(QDialog):
         r_title.setStyleSheet("font-weight: 700; font-size: 14px;")
         r_layout.addWidget(r_title)
 
-        r_desc = QLabel("You can edit subjects, timetable blocks, and focus rules anytime inside the Student Space tab.")
+        r_desc = QLabel("Find your timetable and study sessions in Student Space, and your notes and materials in Subjects. You can turn student tools off anytime in Settings.")
         r_desc.setObjectName("info_box_text")
         r_desc.setWordWrap(True)
         r_layout.addWidget(r_desc)
@@ -512,6 +512,7 @@ class StudentOnboardingDialog(QDialog):
 
     def _on_skip(self) -> None:
         self._sm.student_onboarding_completed = True
+        self._sm.student_mode_enabled = False
         self._sm.name_prompt_completed = True
         self.onboarding_completed.emit(self._sm.display_name or "")
         self.reject()
@@ -533,6 +534,7 @@ class StudentOnboardingDialog(QDialog):
         self._sm.daily_study_goal_minutes = int(self._target_combo.currentData() or 180)
         self._sm.preferred_focus_preset = str(self._preset_combo.currentData() or "pomodoro_25")
         self._sm.student_onboarding_completed = True
+        self._sm.student_mode_enabled = True
         self._sm.name_prompt_completed = True
 
         # Seed subjects into database

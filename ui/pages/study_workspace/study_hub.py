@@ -156,7 +156,7 @@ class _SubjectDialog(QDialog):
 
 
 class StudyWorkspacePage(QWidget):
-    """Comprehensive Subject-Wise Student Study Workspace with PDFs, PPS Coding, Calculator, Rough Pad, Formulas & Mistakes."""
+    """Subjects page: per-subject PDFs, notes, coding practice, formulas, mistakes and revision."""
 
     start_focus_requested = Signal(int)
 
@@ -164,13 +164,22 @@ class StudyWorkspacePage(QWidget):
     VIEW_SUBJECT = 1
     VIEW_GLOBAL_MISTAKES = 2
 
-    def __init__(self, repo: Optional[Repository] = None, parent=None) -> None:
+    def __init__(self, repo: Optional[Repository] = None, parent=None, seed_defaults: bool = True) -> None:
+        """
+        seed_defaults: seed the canonical first-year B.Tech subjects right away.
+        The main window passes False and lets the page seed lazily on first show,
+        after the student setup wizard has recorded the student's level, so that
+        school students are not given engineering subjects (EDC, PPS, ...).
+        """
         super().__init__(parent)
         self.setObjectName("study_workspace_root")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
         self._repo = repo or Repository()
-        self._repo.ensure_default_workspace_subjects()
+        self._defaults_checked = False
+        if seed_defaults:
+            self._repo.ensure_default_workspace_subjects()
+            self._defaults_checked = True
         self._active_subject_id: Optional[int] = None
 
         self._build_ui()
@@ -179,6 +188,16 @@ class StudyWorkspacePage(QWidget):
         ThemeManager.instance().theme_changed.connect(self._on_theme_changed)
         self._apply_theme()
         self.refresh_dashboard()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if not self._defaults_checked:
+            self._defaults_checked = True
+            # The default subject set is the B.Tech first-year syllabus; only
+            # seed it for students who chose B.Tech in the setup wizard.
+            if (self._repo.get_setting("academic_level") or "") == "btech":
+                self._repo.ensure_default_workspace_subjects()
+                self.refresh_dashboard()
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
@@ -197,10 +216,10 @@ class StudyWorkspacePage(QWidget):
         hdr = QHBoxLayout()
         title_box = QVBoxLayout()
         title_box.setSpacing(3)
-        title = QLabel("Student Study Workspace")
+        title = QLabel("Subjects")
         title.setObjectName("sw_title")
         subtitle = QLabel(
-            "Unified subject environment: study PDFs, practice coding, formulas, rough scratchpad & revision."
+            "Everything for each subject in one place: PDFs, notes, formulas, practice questions and revision."
         )
         subtitle.setObjectName("sw_subtitle")
         subtitle.setWordWrap(True)

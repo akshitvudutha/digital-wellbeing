@@ -134,7 +134,18 @@ class MainWindow(QMainWindow):
             self._name_dialog_active = False
 
     def _on_name_configured(self, name: str) -> None:
+        self._apply_student_mode()
         self.refresh_all_pages()
+
+    def _apply_student_mode(self, enabled: Optional[bool] = None) -> None:
+        """Show or hide the STUDY sidebar section (Student Space and Subjects)."""
+        if enabled is None:
+            from settings.manager import SettingsManager
+            enabled = SettingsManager().student_mode_enabled
+        for widget in (self._study_spacer, self._study_section_hdr, self._student_btn, self._study_workspace_btn):
+            widget.setVisible(enabled)
+        if not enabled and self._stack.currentIndex() in (12, 13):
+            self._navigate(0)
 
     def _setup_ui(self) -> None:
         from core.constants import APP_NAME, APP_VERSION
@@ -199,12 +210,13 @@ class MainWindow(QMainWindow):
             navigate_to_study_workspace=lambda: self._navigate(13),
         )
         from ui.pages.study_workspace import StudyWorkspacePage
-        self._study_workspace_page = StudyWorkspacePage()
+        self._study_workspace_page = StudyWorkspacePage(seed_defaults=False)
         self._study_workspace_page.start_focus_requested.connect(self._open_study_focus_for_subject)
         self._sleepguard_page = SleepGuardPage(sleepguard=self._sleepguard)
         self._history_page = HistoryPage()
         self._settings_page = SettingsPage(tracker=self._tracker, protection_manager=self._protection_manager)
         self._settings_page.settings_changed.connect(self._on_settings_changed)
+        self._settings_page.student_mode_changed.connect(self._apply_student_mode)
         self._settings_page.theme_changed_req.connect(self._animate_theme_change)
         self._settings_page.manual_update_requested.connect(self.manual_update_requested.emit)
         self._settings_page.update_now_requested.connect(self.update_now_requested.emit)
@@ -239,6 +251,7 @@ class MainWindow(QMainWindow):
 
         # Stack layout for main content
         root_layout.addWidget(self._stack, 1)
+        self._apply_student_mode()
         if self._nav_buttons:
             self._navigate(0)
 
@@ -517,10 +530,15 @@ class MainWindow(QMainWindow):
         nav_layout.addWidget(self._locker_btn)
         nav_layout.addWidget(self._sleepguard_btn)
 
-        nav_layout.addSpacing(12)
-        nav_layout.addWidget(_make_section_hdr("STUDY"))
+        self._study_spacer = QWidget()
+        self._study_spacer.setFixedHeight(12)
+        nav_layout.addWidget(self._study_spacer)
+        self._study_section_hdr = _make_section_hdr("STUDY")
+        nav_layout.addWidget(self._study_section_hdr)
         self._student_btn = _make_nav_btn("Student Space", "brain", 12)
-        self._study_workspace_btn = _make_nav_btn("Study Workspace", "book", 13)
+        self._student_btn.setToolTip("Today's plan, study sessions, timetable, exams and insights")
+        self._study_workspace_btn = _make_nav_btn("Subjects", "book", 13)
+        self._study_workspace_btn.setToolTip("Notes, PDFs, practice questions and revision for each subject")
         nav_layout.addWidget(self._student_btn)
         nav_layout.addWidget(self._study_workspace_btn)
 

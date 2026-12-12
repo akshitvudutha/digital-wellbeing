@@ -254,6 +254,23 @@ class SettingsManager:
         self.set_bool("student_onboarding_completed", value)
 
     @property
+    def student_mode_enabled(self) -> bool:
+        """Whether the Student Space and Subjects pages are shown.
+
+        Off by default so Notch stays streamlined for general users. Users who
+        finished the student setup wizard before this setting existed keep the
+        student tools (the wizard stores an academic level; "Skip" does not).
+        """
+        stored = self._repo.get_setting("student_mode_enabled")
+        if stored is not None:
+            return stored.lower() in ("true", "1", "yes")
+        return self.student_onboarding_completed and bool(self._repo.get_setting("academic_level"))
+
+    @student_mode_enabled.setter
+    def student_mode_enabled(self, value: bool) -> None:
+        self.set_bool("student_mode_enabled", value)
+
+    @property
     def academic_level(self) -> str:
         return self.get("academic_level", "intermediate")
 

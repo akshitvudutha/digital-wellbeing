@@ -84,7 +84,7 @@ class SubjectProgressPanel(QWidget):
 
         quick_row = QHBoxLayout()
         quick_row.setSpacing(8)
-        for label, sec_idx in [("Open Materials →", 1), ("Start Practice →", 2), ("Review Mistakes & Queue →", 3)]:
+        for label, sec_idx in [("Open Materials →", 1), ("Start Practice →", 2), ("Review Mistakes && Queue →", 3)]:
             b = QPushButton(label)
             b.setObjectName("sw_secondary_btn")
             b.clicked.connect(lambda _c=False, idx=sec_idx: self.open_section_requested.emit(idx))
