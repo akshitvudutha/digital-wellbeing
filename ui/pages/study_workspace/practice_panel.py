@@ -63,7 +63,7 @@ class PracticeSectionPanel(QWidget):
         self._mode_group.addButton(self._q_btn, self.VIEW_QUESTIONS)
         bar.addWidget(self._q_btn)
 
-        self._code_btn = QPushButton("Code Practice")
+        self._code_btn = QPushButton("Solve")
         self._code_btn.setObjectName("sw_subnav_btn")
         self._code_btn.setCheckable(True)
         self._code_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -72,7 +72,7 @@ class PracticeSectionPanel(QWidget):
 
         bar.addStretch()
 
-        self._rough_toggle_btn = QPushButton("✏ Rough Notebook")
+        self._rough_toggle_btn = QPushButton("✏ Rough book")
         self._rough_toggle_btn.setObjectName("sw_subnav_btn")
         self._rough_toggle_btn.setCheckable(True)
         self._rough_toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -99,8 +99,9 @@ class PracticeSectionPanel(QWidget):
         rbl.setContentsMargins(12, 8, 12, 8)
         self._rough_ctx_lbl = QLabel("Rough Notebook · Contextual scratchpad (auto-saved)")
         self._rough_ctx_lbl.setObjectName("sw_hint")
+        self._rough_ctx_lbl.setWordWrap(True)
         rbl.addWidget(self._rough_ctx_lbl, 1)
-        close_rough_btn = QPushButton("← Back to Practice")
+        close_rough_btn = QPushButton("← Back")
         close_rough_btn.setObjectName("sw_secondary_btn")
         close_rough_btn.clicked.connect(self.close_rough_notebook)
         rbl.addWidget(close_rough_btn)
@@ -181,9 +182,12 @@ class PracticeSectionPanel(QWidget):
         if qid:
             q = self._repo.get_study_question(qid)
             qname = f" — {q.question_number or q.title}" if q else ""
-            self._rough_ctx_lbl.setText(f"Rough Notebook{qname} · Contextual scratchpad (auto-saved)")
+            stmt = (q.statement or "").replace("\n", " ") if q else ""
+            if len(stmt) > 220:
+                stmt = stmt[:217] + "…"
+            self._rough_ctx_lbl.setText(f"<b>Rough book{qname}</b> · saved automatically<br>{stmt}")
         else:
-            self._rough_ctx_lbl.setText("Rough Notebook · Contextual scratchpad (auto-saved)")
+            self._rough_ctx_lbl.setText("<b>Rough book</b> · saved automatically")
         self._rough_toggle_btn.setChecked(True)
         self._stack.setCurrentIndex(self.VIEW_ROUGH)
 

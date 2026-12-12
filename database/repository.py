@@ -16,6 +16,7 @@ from database.models import (
     StudyBlock, StudyPlannerTask, StudyExamTopic
 )
 from database.schema import ALL_DDL, DEFAULT_SETTINGS, MIGRATIONS
+from database.library_repository import LibraryRepositoryMixin
 from database.study_repository import StudyWorkspaceRepositoryMixin
 from utils.study_storage import StudyStorageManager
 
@@ -31,7 +32,7 @@ def _get_db_path() -> Path:
     return app_data / "digital_wellbeing.db"
 
 
-class Repository(StudyWorkspaceRepositoryMixin):
+class Repository(StudyWorkspaceRepositoryMixin, LibraryRepositoryMixin):
     _instance: Optional["Repository"] = None
     _class_lock = threading.Lock()
     _db_path_override: Optional[Path] = None

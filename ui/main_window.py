@@ -212,6 +212,8 @@ class MainWindow(QMainWindow):
         from ui.pages.study_workspace import StudyWorkspacePage
         self._study_workspace_page = StudyWorkspacePage(seed_defaults=False)
         self._study_workspace_page.start_focus_requested.connect(self._open_study_focus_for_subject)
+        from ui.pages.library_page import LibraryPage
+        self._library_page = LibraryPage()
         self._sleepguard_page = SleepGuardPage(sleepguard=self._sleepguard)
         self._history_page = HistoryPage()
         self._settings_page = SettingsPage(tracker=self._tracker, protection_manager=self._protection_manager)
@@ -237,6 +239,7 @@ class MainWindow(QMainWindow):
         self._stack.addWidget(self._app_details_page)         # 11: App Details
         self._stack.addWidget(self._student_page)             # 12: Student Workspace
         self._stack.addWidget(self._study_workspace_page)     # 13: Study Workspace
+        self._stack.addWidget(self._library_page)             # 14: Library
 
         # Wire App Locker lock events to auth dialog
         from protection.app_locker import AppLockerManager
@@ -542,6 +545,14 @@ class MainWindow(QMainWindow):
         nav_layout.addWidget(self._student_btn)
         nav_layout.addWidget(self._study_workspace_btn)
 
+        library_spacer = QWidget()
+        library_spacer.setFixedHeight(12)
+        nav_layout.addWidget(library_spacer)
+        nav_layout.addWidget(_make_section_hdr("SAVED"))
+        self._library_btn = _make_nav_btn("Library", "archive", 14)
+        self._library_btn.setToolTip("Important documents, links and notes, searchable by what's inside")
+        nav_layout.addWidget(self._library_btn)
+
         nav_layout.addStretch()
 
         self._footer_separator = QFrame()
@@ -579,6 +590,7 @@ class MainWindow(QMainWindow):
             9: self._debug_btn,
             12: self._student_btn,
             13: self._study_workspace_btn,
+            14: self._library_btn,
         }
 
         # Compatible list of nav buttons
@@ -592,6 +604,7 @@ class MainWindow(QMainWindow):
             self._sleepguard_btn,
             self._student_btn,
             self._study_workspace_btn,
+            self._library_btn,
             self._debug_btn,
             self._settings_btn,
         ]

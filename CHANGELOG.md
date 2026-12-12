@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Library** (sidebar → SAVED) — keep important documents (docx, pdf, pptx, xlsx, images, any file), links and notes in collections such as "GSoC" or "Internships". Notch stores a safe copy of each file, extracts the text so search finds words inside documents, and offers preview, tags, pinning, open / show in folder / save a copy, and drag-and-drop.
+- **Question auto-detection** — uploading a PDF scans it for numbered questions (`1.`, `Q2)`, `Question 3:`, section restarts like "Unit 2") and offers a review dialog to import them, each linked to its source page.
+- **Solve view** (Practice → Solve) — per-question attempt timeline: every attempt keeps its code, result (not run / compile error / crashed / wrong output / works), the errors faced and how they were fixed; mark one as the final solution and compare any attempt with the previous one.
+- **Focus sounds** in the subject header — rain, ocean, fireplace and brown/pink/white noise generated offline inside Notch (seamless loops, no browser), your own music folder on shuffle, and one-click Spotify app with play/skip controls.
+- Rough book "Rough work" button on each question; the rough book header shows the question text.
+
+### Fixed
+- `test_computer_sleep_event_and_resume_clean_boundary` failed when the suite ran after ~22:20 because its simulated resume crossed midnight; it now sums totals across the day boundary.
+- **Safety:** the automated test suite could reach real Focus enforcement and close the developer's open apps. A hard safe mode (`core/safe_mode.py`) now refuses process kills, browser-tab keystrokes, media keys and shutdown/sleep/hibernate/lock while tests run, test logs no longer write to the real Notch log, and tests may only kill processes they started.
+- Top apps on Home and Activity show friendly names (Valorant, Visual Studio Code, Claude) instead of `.exe` file names; unknown games drop engine suffixes like `-Win64-Shipping`.
+- Question detection strips repeated page headers/footers, keeps a heading line as the question title, accepts excerpts that start mid-way (e.g. Q69), and re-detecting a PDF refreshes existing questions instead of duplicating them.
+- Solve view: richer question list (status, attempts, progress bar), sample input/output shown as code, collapsible question list, and the floating Calc button no longer covers the editor.
+- PDF reader text was unreadable in dark mode: pages are now drawn on white paper at full display resolution, fit to width by default, with a single wrapping toolbar, wheel/keyboard paging and Ctrl+wheel zoom.
+- Rough book: canvas fills the window and grows as you write, strokes are smoothed, the eraser shows its size and one eraser drag is one undo step; tools moved into one icon toolbar with colour swatches and shortcuts (P, H, E, L, A, R, O, T, M, Ctrl+Z/Y).
+
 ## [3.7.0] — 2026-12-12
 
 ### Added

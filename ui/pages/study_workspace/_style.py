@@ -51,6 +51,13 @@ def make_card(object_name: str = "sw_card", parent=None) -> tuple[QFrame, QVBoxL
 
 def build_study_workspace_qss(tm: ThemeManager) -> str:
     return f"""
+        QDialog#study_workspace_root {{
+            background-color: {tm.color('bg')};
+            color: {tm.color('text_main')};
+        }}
+        QDialog#study_workspace_root QLabel {{
+            color: {tm.color('text_main')};
+        }}
         QWidget#study_workspace_root, QWidget#sw_scroll_content, QScrollArea#sw_scroll {{
             background-color: {tm.color('bg')};
         }}
@@ -251,6 +258,219 @@ def build_study_workspace_qss(tm: ThemeManager) -> str:
             background-color: {tm.color('accent_primary_bg')};
             color: {tm.color('accent')};
             border: 1px solid {tm.color('success_border')};
+        }}
+        QFrame#sw_music_bar {{
+            background-color: {tm.color('surface_secondary')};
+            border: 1px solid {tm.color('border')};
+            border-radius: 17px;
+        }}
+        QToolButton#sw_music_main {{
+            background: transparent;
+            color: {tm.color('text_main')};
+            border: none;
+            border-radius: 13px;
+            padding: 5px 8px;
+            font-size: 12px;
+            font-weight: 600;
+        }}
+        QToolButton#sw_music_main:hover {{
+            background-color: {tm.color('surface_hover')};
+        }}
+        QListWidget#lib_nav {{
+            background: transparent;
+            border: none;
+            padding: 0px;
+            font-size: 13px;
+        }}
+        QListWidget#lib_nav::item {{
+            padding: 8px 8px;
+            border-radius: 8px;
+            margin: 1px 0px;
+        }}
+        QListWidget#lib_nav::item:hover {{
+            background-color: {tm.color('surface_hover')};
+        }}
+        QListWidget#lib_nav::item:selected {{
+            background-color: {tm.color('accent_primary_bg')};
+            color: {tm.color('text_main')};
+        }}
+        QLineEdit#lib_title_edit {{
+            background: transparent;
+            border: 1px solid transparent;
+            font-size: 17px;
+            font-weight: 800;
+            padding: 4px 4px;
+        }}
+        QLineEdit#lib_title_edit:hover {{
+            border: 1px solid {tm.color('border')};
+        }}
+        QLineEdit#lib_title_edit:focus {{
+            border: 1px solid {tm.color('accent')};
+            background-color: {tm.color('input_bg')};
+        }}
+        QLabel#sw_question_title {{
+            color: {tm.color('text_main')};
+            font-size: 17px;
+            font-weight: 800;
+            letter-spacing: -0.2px;
+        }}
+        QListWidget#sw_question_list {{
+            background: transparent;
+            border: none;
+            padding: 0px;
+        }}
+        QListWidget#sw_question_list::item,
+        QListWidget#sw_question_list::item:selected,
+        QListWidget#sw_question_list::item:hover {{
+            background: transparent;
+            border: none;
+            padding: 0px;
+            margin: 0px;
+        }}
+        QProgressBar#sw_thin_progress {{
+            background-color: {tm.color('track')};
+            border: none;
+            border-radius: 2px;
+        }}
+        QProgressBar#sw_thin_progress::chunk {{
+            background-color: {tm.color('accent')};
+            border-radius: 2px;
+        }}
+        QListWidget#sw_attempt_strip {{
+            background: transparent;
+            border: none;
+            padding: 0px;
+        }}
+        QListWidget#sw_attempt_strip::item {{
+            background-color: {tm.color('surface_secondary')};
+            border: 1px solid {tm.color('border')};
+            border-radius: 15px;
+            padding: 5px 12px;
+            margin: 2px;
+        }}
+        QListWidget#sw_attempt_strip::item:hover {{
+            background-color: {tm.color('surface_hover')};
+        }}
+        QListWidget#sw_attempt_strip::item:selected {{
+            background-color: {tm.color('accent_primary_bg')};
+            color: {tm.color('text_main')};
+            border: 1px solid {tm.color('success_border')};
+        }}
+        QFrame#sw_toolbar {{
+            background-color: {tm.color('surface')};
+            border: 1px solid {tm.color('border')};
+            border-radius: 10px;
+        }}
+        QFrame#sw_vdivider {{
+            background-color: {tm.color('border')};
+            border: none;
+        }}
+        QToolButton#sw_icon_btn {{
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 7px;
+            padding: 4px;
+            min-width: 22px;
+            min-height: 22px;
+        }}
+        QToolButton#sw_icon_btn:hover {{
+            background-color: {tm.color('surface_hover')};
+            border: 1px solid {tm.color('border')};
+        }}
+        QToolButton#sw_icon_btn:checked {{
+            background-color: {tm.color('accent_primary_bg')};
+            border: 1px solid {tm.color('success_border')};
+        }}
+        QToolButton#sw_icon_btn:disabled {{
+            background: transparent;
+        }}
+        QToolButton#sw_icon_btn::menu-indicator {{
+            image: none;
+            width: 0px;
+        }}
+        QPushButton#sw_zoom_btn {{
+            background: transparent;
+            color: {tm.color('text_main')};
+            border: 1px solid transparent;
+            border-radius: 7px;
+            padding: 4px 6px;
+            min-width: 44px;
+            font-size: 12px;
+            font-weight: 600;
+        }}
+        QPushButton#sw_zoom_btn:hover {{
+            background-color: {tm.color('surface_hover')};
+            border: 1px solid {tm.color('border')};
+        }}
+        QSpinBox#sw_page_spin {{
+            padding: 4px 4px;
+            font-weight: 600;
+        }}
+        QScrollArea#sw_reader_desk, QWidget#sw_reader_desk_inner {{
+            background-color: {tm.color('surface_secondary')};
+            border: none;
+            border-radius: 10px;
+        }}
+        QFrame#sw_empty_state {{
+            background-color: {tm.color('surface')};
+            border: 1px dashed {tm.color('border_strong')};
+            border-radius: 12px;
+        }}
+        QLabel#sw_banner_text {{
+            color: {tm.color('text_main')};
+            font-size: 13px;
+        }}
+        QLabel#sw_label {{
+            color: {tm.color('text_sub')};
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+        }}
+        QTextBrowser#sw_statement {{
+            background-color: {tm.color('surface')};
+            color: {tm.color('text_main')};
+            border: 1px solid {tm.color('border')};
+            border-radius: 10px;
+            padding: 8px 10px;
+            font-size: 13px;
+        }}
+        QPlainTextEdit#sw_mono {{
+            font-family: Consolas, 'Cascadia Mono', monospace;
+            font-size: 12px;
+        }}
+        QPushButton#sw_outcome_btn {{
+            background-color: {tm.color('surface')};
+            color: {tm.color('text_sub')};
+            border: 1px solid {tm.color('border')};
+            border-radius: 14px;
+            padding: 5px 11px;
+            font-size: 12px;
+            font-weight: 600;
+        }}
+        QPushButton#sw_outcome_btn:hover {{
+            background-color: {tm.color('surface_hover')};
+            color: {tm.color('text_main')};
+        }}
+        QPushButton#sw_outcome_btn[outcome="working"]:checked {{
+            background-color: {tm.color('success_bg')};
+            color: {tm.color('success_text')};
+            border: 1px solid {tm.color('success_border')};
+        }}
+        QPushButton#sw_outcome_btn[outcome="wrong_output"]:checked {{
+            background-color: {tm.color('warning_bg')};
+            color: {tm.color('warning_text')};
+            border: 1px solid {tm.color('warning_border')};
+        }}
+        QPushButton#sw_outcome_btn[outcome="compile_error"]:checked,
+        QPushButton#sw_outcome_btn[outcome="runtime_error"]:checked {{
+            background-color: {tm.color('danger_bg')};
+            color: {tm.color('danger_text')};
+            border: 1px solid {tm.color('danger_border')};
+        }}
+        QPushButton#sw_outcome_btn[outcome="untested"]:checked {{
+            background-color: {tm.color('surface_secondary')};
+            color: {tm.color('text_main')};
+            border: 1px solid {tm.color('border_strong')};
         }}
         QFrame#sw_banner_card {{
             background-color: {tm.color('accent_primary_bg')};

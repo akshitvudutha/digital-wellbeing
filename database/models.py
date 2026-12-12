@@ -324,6 +324,15 @@ class StudyQuestionAttachment:
     id: Optional[int] = field(default=None)
 
 
+CODE_ATTEMPT_OUTCOMES = (
+    "untested",       # written but not run yet
+    "compile_error",  # did not compile
+    "runtime_error",  # crashed / segfault / infinite loop
+    "wrong_output",   # ran but produced the wrong answer
+    "working",        # ran and produced the expected output
+)
+
+
 @dataclass
 class StudyCodeAttempt:
     """Saved code solution attempt linked to a question (e.g. PPS C code)."""
@@ -336,6 +345,10 @@ class StudyCodeAttempt:
     notes: str = ""
     is_final_working: bool = False
     source: str = "pasted"  # 'pasted' | 'uploaded' | 'editor'
+    # Debug log: how this attempt went, what broke and how it was fixed.
+    outcome: str = "untested"  # see CODE_ATTEMPT_OUTCOMES
+    error_text: str = ""
+    fix_notes: str = ""
     created_at: Optional[datetime] = None
     id: Optional[int] = field(default=None)
 
@@ -405,3 +418,41 @@ class CalculatorHistoryEntry:
     subject_id: Optional[int] = None
     created_at: Optional[datetime] = None
     id: Optional[int] = field(default=None)
+
+
+@dataclass
+class LibraryCollection:
+    """A user-named group of saved items (e.g. 'GSoC', 'Internships')."""
+
+    name: str
+    color: str = "#10B981"
+    created_at: Optional[datetime] = None
+    item_count: int = 0
+    id: Optional[int] = field(default=None)
+
+
+@dataclass
+class LibraryItem:
+    """A saved file, link or note in the personal Library."""
+
+    title: str
+    kind: str = "file"  # 'file' | 'link' | 'note'
+    collection_id: Optional[int] = None
+    original_filename: str = ""
+    stored_rel_path: str = ""
+    url: str = ""
+    note: str = ""
+    tags: str = ""
+    extracted_text: str = ""
+    file_size_bytes: int = 0
+    is_pinned: bool = False
+    last_opened_at: Optional[datetime] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    id: Optional[int] = field(default=None)
+
+    @property
+    def extension(self) -> str:
+        name = self.original_filename or ""
+        return name.rsplit(".", 1)[-1].lower() if "." in name else ""
+

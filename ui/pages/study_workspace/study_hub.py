@@ -184,6 +184,10 @@ class StudyWorkspacePage(QWidget):
 
         self._build_ui()
         self._build_floating_calculator()
+        # Inside a subject the header has its own Calculator button; the floating
+        # pill would sit on top of the editor, so only show it on other views.
+        self._stack.currentChanged.connect(self._sync_floating_calc_visibility)
+        self._sync_floating_calc_visibility(self._stack.currentIndex())
 
         ThemeManager.instance().theme_changed.connect(self._on_theme_changed)
         self._apply_theme()
@@ -357,6 +361,9 @@ class StudyWorkspacePage(QWidget):
             max(margin, self.width() - dw - margin),
             max(margin, self.height() - dh - bh - margin - 8),
         )
+
+    def _sync_floating_calc_visibility(self, index: int) -> None:
+        self._floating_calc_btn.setVisible(index != self.VIEW_SUBJECT)
 
     def toggle_calculator(self) -> None:
         self.set_calculator_visible(self._calc_drawer.isHidden())

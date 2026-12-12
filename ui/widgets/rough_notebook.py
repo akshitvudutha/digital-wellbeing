@@ -7,11 +7,15 @@ import math
 from pathlib import Path
 from typing import List, Optional
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QIcon,
     QImage,
+    QKeySequence,
+    QPixmap,
+    QShortcut,
     QPageSize,
     QPainter,
     QPainterPath,
@@ -27,17 +31,20 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QMessageBox,
     QPushButton,
     QScrollArea,
     QSizePolicy,
     QSplitter,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
 from database.models import StudyRoughPage
 from database.repository import Repository
+from ui.icons import get_icon
 from ui.theme import ThemeManager
 from ui.widgets.flow_layout import FlowLayout
 from utils.formula_renderer import render_formula_pixmap
@@ -60,9 +67,12 @@ class RoughCanvasWidget(QWidget):
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self.setMinimumSize(900, 680)
-        self.setFixedSize(960, 740)
+        self.setMinimumSize(600, 480)
+        self.resize(960, 740)
         self.setMouseTracking(True)
+        self._viewport_size = (960, 740)
+        self._hover_pt: Optional[QPointF] = None
+        self._erase_undo_pushed = False
 
         self._items: list[dict] = []
         self._undo_stack: list[list[dict]] = []
@@ -81,8 +91,10 @@ class RoughCanvasWidget(QWidget):
 
     def set_tool(self, tool: str) -> None:
         self._tool = tool
+        self._hover_pt = None
+        self.update()
         if tool == "eraser":
-            self.setCursor(Qt.CursorShape.CrossCursor)
+            self.setCursor(Qt.CursorShape.BlankCursor)
         elif tool in ("text", "math"):
             self.setCursor(Qt.CursorShape.IBeamCursor)
         else:
@@ -93,6 +105,38 @@ class RoughCanvasWidget(QWidget):
 
     def set_pen_size(self, size: int) -> None:
         self._pen_size = max(1, int(size))
+        self.update()
+
+    def eraser_radius(self) -> float:
+        return max(8.0, self._pen_size * 3.0)
+
+    def _content_bounds(self) -> tuple[float, float]:
+        right = bottom = 0.0
+        for item in self._items:
+            t = item.get("type")
+            if t in ("pen", "highlighter"):
+                for x, y in item.get("points", []):
+                    right, bottom = max(right, x), max(bottom, y)
+            elif t in ("line", "rect", "ellipse", "arrow"):
+                right = max(right, item["x1"], item["x2"])
+                bottom = max(bottom, item["y1"], item["y2"])
+            elif t in ("text", "math"):
+                right = max(right, item.get("x", 0) + 300)
+                bottom = max(bottom, item.get("y", 0) + 120)
+        return right, bottom
+
+    def fit_to_viewport(self, width: int, height: int) -> None:
+        """Fill the visible area, and keep growing downward so there's always room to write."""
+        self._viewport_size = (max(200, width), max(200, height))
+        right, bottom = self._content_bounds()
+        w = int(max(self._viewport_size[0], right + 60))
+        h = int(max(self._viewport_size[1], bottom + 320))
+        if (w, h) != (self.width(), self.height()):
+            self.setFixedSize(w, h)
+
+    def _grow_if_needed(self, pt: QPointF) -> None:
+        if pt.y() > self.height() - 160 or pt.x() > self.width() - 40:
+            self.setFixedSize(int(max(self.width(), pt.x() + 120)), int(max(self.height(), pt.y() + 400)))
 
     def set_background_style(self, style: str) -> None:
         self._bg_style = style
@@ -104,6 +148,7 @@ class RoughCanvasWidget(QWidget):
         self._redo_stack.clear()
         self._bg_style = background_style
         self._active_draft = None
+        self.fit_to_viewport(*self._viewport_size)
         self.update()
 
     def export_items(self) -> list[dict]:
@@ -198,8 +243,9 @@ class RoughCanvasWidget(QWidget):
             return
 
         if self._tool == "eraser":
-            self._erase_near(pt)
+            self._erase_undo_pushed = False
             self._dragging = True
+            self._erase_near(pt)
             return
 
         self._dragging = True
@@ -224,9 +270,13 @@ class RoughCanvasWidget(QWidget):
         self.update()
 
     def mouseMoveEvent(self, event) -> None:
+        pt = event.position()
+        if self._tool == "eraser":
+            self._hover_pt = pt
+            self.update()
         if not self._dragging:
             return
-        pt = event.position()
+        self._grow_if_needed(pt)
         if self._tool == "eraser":
             self._erase_near(pt)
             return
@@ -237,7 +287,7 @@ class RoughCanvasWidget(QWidget):
             if pts:
                 dx = pt.x() - pts[-1][0]
                 dy = pt.y() - pts[-1][1]
-                if dx * dx + dy * dy >= 4.0:
+                if dx * dx + dy * dy >= 2.25:
                     pts.append([round(pt.x(), 1), round(pt.y(), 1)])
         else:
             self._active_draft["x2"] = round(pt.x(), 1)
@@ -247,6 +297,11 @@ class RoughCanvasWidget(QWidget):
     def mouseReleaseEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton and self._dragging:
             self._dragging = False
+            if self._tool == "eraser":
+                if self._erase_undo_pushed:
+                    self.items_changed.emit()
+                self._erase_undo_pushed = False
+                return
             if self._active_draft is not None:
                 self._push_undo()
                 self._items.append(self._active_draft)
@@ -254,7 +309,13 @@ class RoughCanvasWidget(QWidget):
                 self.items_changed.emit()
                 self.update()
 
-    def _erase_near(self, pt: QPointF, radius: float = 16.0) -> None:
+    def leaveEvent(self, event) -> None:
+        self._hover_pt = None
+        self.update()
+        super().leaveEvent(event)
+
+    def _erase_near(self, pt: QPointF, radius: Optional[float] = None) -> None:
+        radius = self.eraser_radius() if radius is None else radius
         px, py = pt.x(), pt.y()
         r2 = radius * radius
         kept = []
@@ -265,9 +326,13 @@ class RoughCanvasWidget(QWidget):
             else:
                 kept.append(item)
         if removed_any:
-            self._push_undo()
+            # One drag of the eraser is one undo step.
+            if not (self._dragging and self._erase_undo_pushed):
+                self._push_undo()
+                self._erase_undo_pushed = True
             self._items = kept
-            self.items_changed.emit()
+            if not self._dragging:
+                self.items_changed.emit()
             self.update()
 
     @staticmethod
@@ -342,8 +407,16 @@ class RoughCanvasWidget(QWidget):
                     painter.drawPoint(QPointF(pts[0][0], pts[0][1]))
                 else:
                     path = QPainterPath(QPointF(pts[0][0], pts[0][1]))
-                    for p in pts[1:]:
-                        path.lineTo(QPointF(p[0], p[1]))
+                    if len(pts) == 2:
+                        path.lineTo(QPointF(pts[1][0], pts[1][1]))
+                    else:
+                        # Midpoint quadratic smoothing: hand-drawn strokes look like ink, not polylines.
+                        for i in range(1, len(pts) - 1):
+                            cx, cy = pts[i]
+                            nx, ny = pts[i + 1]
+                            path.quadTo(QPointF(cx, cy), QPointF((cx + nx) / 2.0, (cy + ny) / 2.0))
+                        path.lineTo(QPointF(pts[-1][0], pts[-1][1]))
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
                     painter.drawPath(path)
 
             elif t in ("line", "rect", "ellipse", "arrow"):
@@ -385,6 +458,11 @@ class RoughCanvasWidget(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.render_page(painter, QRectF(self.rect()), for_export=False)
+        if self._tool == "eraser" and self._hover_pt is not None:
+            r = self.eraser_radius()
+            painter.setBrush(QColor(148, 163, 184, 40))
+            painter.setPen(QPen(QColor(148, 163, 184, 200), 1.2, Qt.PenStyle.DashLine))
+            painter.drawEllipse(self._hover_pt, r, r)
         painter.end()
 
     def export_to_png(self, path: Path) -> None:
@@ -443,7 +521,9 @@ class RoughNotebookWidget(QWidget):
         ll.setSpacing(8)
 
         p_hdr = QHBoxLayout()
-        p_hdr.addWidget(QLabel("Notebook Pages"))
+        pages_lbl = QLabel("Pages")
+        pages_lbl.setObjectName("sw_section_title")
+        p_hdr.addWidget(pages_lbl)
         p_hdr.addStretch()
         new_btn = QPushButton("+ Page")
         new_btn.setObjectName("sw_primary_btn")
@@ -468,7 +548,9 @@ class RoughNotebookWidget(QWidget):
         page_btns.addWidget(del_btn)
         ll.addLayout(page_btns)
 
-        ll.addWidget(QLabel("Linked Topic & Question"))
+        link_lbl = QLabel("LINKED TO")
+        link_lbl.setObjectName("sw_label")
+        ll.addWidget(link_lbl)
         self._topic_combo = QComboBox()
         self._topic_combo.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self._topic_combo.setMinimumWidth(100)
@@ -489,98 +571,105 @@ class RoughNotebookWidget(QWidget):
         rl.setContentsMargins(8, 0, 0, 0)
         rl.setSpacing(6)
 
-        # Drawing toolbars wrap onto extra lines on narrow windows or large system fonts.
-        # Drawing Toolbar 1: Drawing & Shape Tools
-        tb1 = FlowLayout(hSpacing=4, vSpacing=4)
-        self._tool_btns: dict[str, QPushButton] = {}
-        for tid, label in [
-            ("pen", "Pen"),
-            ("highlighter", "Marker"),
-            ("eraser", "Eraser"),
-            ("line", "Line"),
-            ("rect", "Rect"),
-            ("ellipse", "Circle"),
+        # One compact toolbar: tools | colours | sizes | paper | undo/redo/clear | export.
+        bar = QFrame()
+        bar.setObjectName("sw_toolbar")
+        bar_l = QVBoxLayout(bar)
+        bar_l.setContentsMargins(8, 6, 8, 6)
+        tb = FlowLayout(hSpacing=4, vSpacing=6)
+        self._tool_btns: dict[str, QToolButton] = {}
+        for tid, icon, tip in [
+            ("pen", "pen", "Pen (P)"),
+            ("highlighter", "highlighter", "Marker (H)"),
+            ("eraser", "eraser", "Eraser (E) — erases whole strokes"),
+            ("line", "line", "Line (L)"),
+            ("arrow", "arrow_right", "Arrow (A)"),
+            ("rect", "square", "Rectangle (R)"),
+            ("ellipse", "circle", "Circle (O)"),
+            ("text", "type", "Text (T) — click where it goes"),
+            ("math", "sigma", "Math / LaTeX (M)"),
         ]:
-            b = QPushButton(label)
-            b.setCheckable(True)
-            b.setObjectName("sw_tool_btn")
+            b = self._tool_button(icon, tip, checkable=True)
             b.clicked.connect(lambda _c=False, tool=tid: self._select_tool(tool))
             self._tool_btns[tid] = b
-            tb1.addWidget(b)
-        rl.addLayout(tb1)
+            tb.addWidget(b)
+        tb.addWidget(self._divider())
 
-        # Drawing Toolbar 2: Annotation tools, Undo/Redo & Clear
-        tb2 = FlowLayout(hSpacing=4, vSpacing=4)
-        for tid, label in [
-            ("arrow", "Arrow"),
-            ("text", "Text"),
-            ("math", "Math"),
-        ]:
-            b = QPushButton(label)
+        self._color_swatches: dict[str, QToolButton] = {}
+        text_col = ThemeManager.instance().color("text_main")
+        for cname, cval in _PEN_COLORS:
+            sw = QToolButton()
+            sw.setObjectName("sw_swatch")
+            sw.setCheckable(True)
+            sw.setFixedSize(20, 20)
+            sw.setToolTip(cname)
+            sw.setCursor(Qt.CursorShape.PointingHandCursor)
+            fill = text_col if cval == "auto" else cval
+            sw.setStyleSheet(
+                f"QToolButton#sw_swatch {{ background:{fill}; border-radius:10px; border:2px solid transparent; }}"
+                f"QToolButton#sw_swatch:checked {{ border:2px solid {ThemeManager.instance().color('accent')}; }}"
+            )
+            sw.clicked.connect(lambda _c=False, v=cval: self._select_color(v))
+            self._color_swatches[cval] = sw
+            tb.addWidget(sw)
+        tb.addWidget(self._divider())
+
+        self._size_btns: dict[int, QToolButton] = {}
+        for label, px in [("Fine", 2), ("Medium", 4), ("Bold", 7), ("Thick", 12)]:
+            b = QToolButton()
+            b.setObjectName("sw_icon_btn")
             b.setCheckable(True)
-            b.setObjectName("sw_tool_btn")
-            b.clicked.connect(lambda _c=False, tool=tid: self._select_tool(tool))
-            self._tool_btns[tid] = b
-            tb2.addWidget(b)
+            b.setToolTip(f"{label} ({px}px)")
+            b.setIcon(self._size_icon(px))
+            b.setIconSize(QSize(18, 18))
+            b.clicked.connect(lambda _c=False, v=px: self._select_size(v))
+            self._size_btns[px] = b
+            tb.addWidget(b)
+        tb.addWidget(self._divider())
 
-        undo_btn = QPushButton("Undo")
-        undo_btn.setObjectName("sw_tool_btn")
-        undo_btn.clicked.connect(self._canvas_undo)
-        redo_btn = QPushButton("Redo")
-        redo_btn.setObjectName("sw_tool_btn")
-        redo_btn.clicked.connect(self._canvas_redo)
-        clr_btn = QPushButton("Clear")
-        clr_btn.setObjectName("sw_danger_btn")
-        clr_btn.clicked.connect(self._canvas_clear)
-        tb2.addWidget(undo_btn)
-        tb2.addWidget(redo_btn)
-        tb2.addWidget(clr_btn)
-        rl.addLayout(tb2)
+        tb.addWidget(self._tool_button("undo", "Undo (Ctrl+Z)", self._canvas_undo))
+        tb.addWidget(self._tool_button("redo", "Redo (Ctrl+Y)", self._canvas_redo))
+        tb.addWidget(self._tool_button("trash", "Clear page", self._confirm_clear))
+        tb.addWidget(self._divider())
 
-        # Drawing Toolbar 3: Stroke size, Color, Paper & Export
-        tb3 = FlowLayout(hSpacing=4, vSpacing=4)
+        self._bg_combo = QComboBox()
+        self._bg_combo.setToolTip("Paper")
+        for lbl, val in [("Grid", "grid"), ("Ruled", "ruled"), ("Dots", "dots"), ("Blank", "blank")]:
+            self._bg_combo.addItem(lbl, val)
+        self._bg_combo.currentIndexChanged.connect(self._on_bg_changed)
+        tb.addWidget(self._bg_combo)
+
+        export_btn = self._tool_button("download", "Export page")
+        export_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        em = QMenu(export_btn)
+        em.addAction("Export as PNG image…", self._export_png)
+        em.addAction("Export as PDF…", self._export_pdf)
+        export_btn.setMenu(em)
+        tb.addWidget(export_btn)
+        bar_l.addLayout(tb)
+        rl.addWidget(bar)
+
+        # Legacy combos kept (hidden) for callers that set size/colour through them.
         self._size_combo = QComboBox()
-        self._size_combo.setMinimumWidth(64)
         for label, px in [("Fine (2px)", 2), ("Medium (4px)", 4), ("Bold (7px)", 7), ("Thick (12px)", 12)]:
             self._size_combo.addItem(label, px)
         self._size_combo.setCurrentIndex(1)
-        self._size_combo.currentIndexChanged.connect(
-            lambda _: self._canvas.set_pen_size(int(self._size_combo.currentData() or 4))
-        )
-        tb3.addWidget(self._size_combo)
-
+        self._size_combo.currentIndexChanged.connect(lambda _: self._select_size(int(self._size_combo.currentData() or 4)))
         self._color_combo = QComboBox()
-        self._color_combo.setMinimumWidth(64)
         for cname, cval in _PEN_COLORS:
             self._color_combo.addItem(cname, cval)
-        self._color_combo.currentIndexChanged.connect(
-            lambda _: self._canvas.set_color(str(self._color_combo.currentData() or "auto"))
-        )
-        tb3.addWidget(self._color_combo)
-
-        self._bg_combo = QComboBox()
-        self._bg_combo.setMinimumWidth(68)
-        for lbl, val in [("Grid Paper", "grid"), ("Ruled Paper", "ruled"), ("Dotted Paper", "dots"), ("Blank", "blank")]:
-            self._bg_combo.addItem(lbl, val)
-        self._bg_combo.currentIndexChanged.connect(self._on_bg_changed)
-        tb3.addWidget(self._bg_combo)
-
-        exp_png_btn = QPushButton("PNG")
-        exp_png_btn.setObjectName("sw_tool_btn")
-        exp_png_btn.clicked.connect(self._export_png)
-        exp_pdf_btn = QPushButton("PDF")
-        exp_pdf_btn.setObjectName("sw_primary_btn")
-        exp_pdf_btn.clicked.connect(self._export_pdf)
-        tb3.addWidget(exp_png_btn)
-        tb3.addWidget(exp_pdf_btn)
-        rl.addLayout(tb3)
+        self._color_combo.currentIndexChanged.connect(lambda _: self._select_color(str(self._color_combo.currentData() or "auto")))
 
         scroll = QScrollArea()
+        scroll.setObjectName("sw_reader_desk")
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setWidgetResizable(False)
-        scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        scroll.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self._canvas = RoughCanvasWidget()
         self._canvas.items_changed.connect(self._on_canvas_changed)
         scroll.setWidget(self._canvas)
+        self._scroll = scroll
+        scroll.viewport().installEventFilter(self)
         rl.addWidget(scroll, 1)
 
         self._status_lbl = QLabel("Ready — drawings save automatically")
@@ -588,10 +677,92 @@ class RoughNotebookWidget(QWidget):
         rl.addWidget(self._status_lbl)
 
         splitter.addWidget(right)
-        splitter.setSizes([185, 555])
+        splitter.setSizes([170, 900])
+        splitter.setStretchFactor(0, 0)
+        splitter.setStretchFactor(1, 1)
         root.addWidget(splitter, 1)
 
         self._select_tool("pen")
+        self._select_color("auto")
+        self._select_size(4)
+        self._install_shortcuts()
+
+    # ─── Toolbar helpers ────────────────────────────────────────────────────
+
+    def _tool_button(self, icon: str, tip: str, slot=None, checkable: bool = False) -> QToolButton:
+        b = QToolButton()
+        b.setObjectName("sw_icon_btn")
+        b.setIcon(get_icon(icon, "text_sub", 18))
+        b.setIconSize(QSize(18, 18))
+        b.setToolTip(tip)
+        b.setCheckable(checkable)
+        b.setAutoRaise(True)
+        b.setCursor(Qt.CursorShape.PointingHandCursor)
+        if slot is not None:
+            b.clicked.connect(lambda _c=False: slot())
+        return b
+
+    @staticmethod
+    def _divider() -> QFrame:
+        d = QFrame()
+        d.setObjectName("sw_vdivider")
+        d.setFixedSize(1, 22)
+        return d
+
+    @staticmethod
+    def _size_icon(px: int):
+        pm = QPixmap(18, 18)
+        pm.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(ThemeManager.instance().color("text_sub", "#94A3B8")))
+        d = min(16.0, 3.0 + px * 1.1)
+        p.drawEllipse(QRectF(9 - d / 2, 9 - d / 2, d, d))
+        p.end()
+        return QIcon(pm)
+
+    def _select_color(self, value: str) -> None:
+        self._canvas.set_color(value)
+        for v, sw in self._color_swatches.items():
+            sw.setChecked(v == value)
+
+    def _select_size(self, px: int) -> None:
+        self._canvas.set_pen_size(px)
+        for v, b in self._size_btns.items():
+            b.setChecked(v == px)
+
+    def _install_shortcuts(self) -> None:
+        ctx = Qt.ShortcutContext.WidgetWithChildrenShortcut
+        keymap = {"P": "pen", "H": "highlighter", "E": "eraser", "L": "line", "A": "arrow",
+                  "R": "rect", "O": "ellipse", "T": "text", "M": "math"}
+        for key, tool in keymap.items():
+            sc = QShortcut(QKeySequence(key), self)
+            sc.setContext(ctx)
+            sc.activated.connect(lambda t=tool: self._select_tool(t))
+        for seq, fn in ((QKeySequence.StandardKey.Undo, self._canvas_undo),
+                        (QKeySequence.StandardKey.Redo, self._canvas_redo),
+                        ("Ctrl+Y", self._canvas_redo)):
+            sc = QShortcut(QKeySequence(seq), self)
+            sc.setContext(ctx)
+            sc.activated.connect(fn)
+
+    def _confirm_clear(self) -> None:
+        if not self._canvas.export_items():
+            return
+        ans = QMessageBox.question(
+            self, "Clear page?", "Erase everything on this page? (You can still Undo.)",
+            QMessageBox.StandardButton.Cancel | QMessageBox.StandardButton.Yes,
+            QMessageBox.StandardButton.Cancel,
+        )
+        if ans == QMessageBox.StandardButton.Yes:
+            self._canvas_clear()
+
+    def eventFilter(self, obj, event) -> bool:
+        if hasattr(self, "_scroll") and obj is self._scroll.viewport() and event.type() == QEvent.Type.Resize:
+            vp = self._scroll.viewport().size()
+            self._canvas.fit_to_viewport(vp.width(), vp.height())
+        return super().eventFilter(obj, event)
 
     def _select_tool(self, tool: str) -> None:
         self._canvas.set_tool(tool)

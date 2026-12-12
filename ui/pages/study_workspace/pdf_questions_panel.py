@@ -39,6 +39,7 @@ class PdfQuestionsPanel(QWidget):
     send_to_mistake_requested = Signal(int)   # question_id
     open_pdf_requested = Signal(int, int)     # document_id, page_number
     question_created_from_pdf = Signal(int)   # question_id
+    questions_imported = Signal(int, int)     # count, first question_id
     data_updated = Signal()
 
     def __init__(self, repo: Optional[Repository] = None, parent=None) -> None:
@@ -62,6 +63,7 @@ class PdfQuestionsPanel(QWidget):
         self._pdf_reader = PdfReaderWidget(repo=self._repo)
         self._pdf_reader.create_question_from_selection.connect(self._create_question_from_pdf)
         self._pdf_reader.document_changed.connect(lambda _d: self._refresh_doc_combo())
+        self._pdf_reader.review_detected_questions_requested.connect(self._review_detected_questions)
         splitter.addWidget(self._pdf_reader)
 
         # Right side: Question Manager & Detail Editor
@@ -447,6 +449,57 @@ class PdfQuestionsPanel(QWidget):
         self.reload_questions(select_question_id=qid)
         self.question_created_from_pdf.emit(qid)
         self.data_updated.emit()
+
+    def _review_detected_questions(self, document_id: int, detected: list) -> None:
+        if self._subject_id is None or not detected:
+            return
+        from ui.pages.study_workspace.question_import_dialog import QuestionImportDialog
+
+        all_q = self._repo.get_study_questions(self._subject_id)
+        existing = [q.statement for q in all_q]
+        by_number = {q.question_number: q for q in all_q if q.document_id == document_id and q.question_number}
+        topics = self._repo.get_study_topics(self._subject_id)
+        doc = self._repo.get_study_document(document_id) if document_id else None
+        dlg = QuestionImportDialog(
+            detected,
+            existing,
+            topics,
+            document_title=doc.title if doc else "",
+            default_topic_id=self._topic_filter.currentData(),
+            parent=self,
+            existing_by_number=by_number,
+        )
+        if dlg.exec() != dlg.DialogCode.Accepted:
+            return
+        self.import_detected_questions(document_id, dlg.selected_questions(), dlg.selected_topic_id())
+
+    def import_detected_questions(self, document_id: Optional[int], detected: list, topic_id: Optional[int] = None) -> list[int]:
+        """Save detected questions for the current subject; returns the new question ids."""
+        if self._subject_id is None or not detected:
+            return []
+        from ui.pages.study_workspace.question_import_dialog import build_questions_from_detected
+
+        existing = {
+            q.question_number: q
+            for q in self._repo.get_study_questions(self._subject_id)
+            if document_id and q.document_id == document_id and q.question_number
+        }
+        ids = []
+        for q in build_questions_from_detected(detected, self._subject_id, document_id, topic_id):
+            old = existing.get(q.question_number)
+            if old is not None:
+                # Refresh text only; keep status, notes, attempts and topic.
+                old.title = q.title
+                old.statement = q.statement
+                old.page_number = q.page_number
+                ids.append(self._repo.save_study_question(old))
+            else:
+                ids.append(self._repo.save_study_question(q))
+        if ids:
+            self.reload_questions(select_question_id=ids[0])
+            self.questions_imported.emit(len(ids), ids[0])
+            self.data_updated.emit()
+        return ids
 
     def _mark_dirty(self, *_args) -> None:
         if not self._loading and self._current_question is not None:

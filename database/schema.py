@@ -305,6 +305,9 @@ CREATE TABLE IF NOT EXISTS study_code_attempts (
     notes            TEXT    NOT NULL DEFAULT '',
     is_final_working INTEGER NOT NULL DEFAULT 0,
     source           TEXT    NOT NULL DEFAULT 'pasted',
+    outcome          TEXT    NOT NULL DEFAULT 'untested',
+    error_text       TEXT    NOT NULL DEFAULT '',
+    fix_notes        TEXT    NOT NULL DEFAULT '',
     created_at       TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 """
@@ -375,7 +378,37 @@ CREATE TABLE IF NOT EXISTS calculator_history (
 """
 
 
+CREATE_LIBRARY_COLLECTIONS = """
+CREATE TABLE IF NOT EXISTS library_collections (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    name            TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+    color           TEXT    NOT NULL DEFAULT '#10B981',
+    created_at      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+"""
+
+CREATE_LIBRARY_ITEMS = """
+CREATE TABLE IF NOT EXISTS library_items (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    collection_id     INTEGER REFERENCES library_collections(id) ON DELETE SET NULL,
+    kind              TEXT    NOT NULL DEFAULT 'file' CHECK (kind IN ('file', 'link', 'note')),
+    title             TEXT    NOT NULL DEFAULT '',
+    original_filename TEXT    NOT NULL DEFAULT '',
+    stored_rel_path   TEXT    NOT NULL DEFAULT '',
+    url               TEXT    NOT NULL DEFAULT '',
+    note              TEXT    NOT NULL DEFAULT '',
+    tags              TEXT    NOT NULL DEFAULT '',
+    extracted_text    TEXT    NOT NULL DEFAULT '',
+    file_size_bytes   INTEGER NOT NULL DEFAULT 0,
+    is_pinned         INTEGER NOT NULL DEFAULT 0,
+    last_opened_at    TEXT,
+    created_at        TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at        TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+"""
+
 CREATE_INDEXES = [
+    "CREATE INDEX IF NOT EXISTS idx_library_items_collection ON library_items(collection_id, is_pinned, updated_at);",
     "CREATE INDEX IF NOT EXISTS idx_sessions_start      ON app_sessions(start_time);",
     "CREATE INDEX IF NOT EXISTS idx_sessions_process    ON app_sessions(process_name);",
     "CREATE INDEX IF NOT EXISTS idx_sessions_category   ON app_sessions(category);",
@@ -464,6 +497,8 @@ ALL_DDL = [
     CREATE_STUDY_ROUGH_PAGES,
     CREATE_STUDY_MISTAKES,
     CREATE_CALCULATOR_HISTORY,
+    CREATE_LIBRARY_COLLECTIONS,
+    CREATE_LIBRARY_ITEMS,
     *CREATE_INDEXES,
 ]
 
@@ -485,6 +520,9 @@ MIGRATIONS = [
     ("icon_name", "study_subjects", "ALTER TABLE study_subjects ADD COLUMN icon_name TEXT NOT NULL DEFAULT 'book';"),
     ("description", "study_subjects", "ALTER TABLE study_subjects ADD COLUMN description TEXT NOT NULL DEFAULT '';"),
     ("workspace_kind", "study_subjects", "ALTER TABLE study_subjects ADD COLUMN workspace_kind TEXT NOT NULL DEFAULT 'general';"),
+    ("outcome", "study_code_attempts", "ALTER TABLE study_code_attempts ADD COLUMN outcome TEXT NOT NULL DEFAULT 'untested';"),
+    ("error_text", "study_code_attempts", "ALTER TABLE study_code_attempts ADD COLUMN error_text TEXT NOT NULL DEFAULT '';"),
+    ("fix_notes", "study_code_attempts", "ALTER TABLE study_code_attempts ADD COLUMN fix_notes TEXT NOT NULL DEFAULT '';"),
 ]
 
 DEFAULT_SETTINGS = {

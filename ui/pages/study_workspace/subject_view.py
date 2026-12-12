@@ -30,6 +30,20 @@ from ui.pages.study_workspace.progress_panel import SubjectProgressPanel
 from ui.pages.study_workspace.revision_panel import RevisionSectionPanel
 from ui.widgets.rough_notebook import RoughNotebookWidget
 from ui.widgets.segmented_control import SegmentedControl
+from ui.widgets.study_music_bar import StudyMusicBar
+
+
+class _RepoSettings:
+    """Minimal get/set settings adapter over the workspace's repository."""
+
+    def __init__(self, repo: Repository) -> None:
+        self._repo = repo
+
+    def get(self, key: str, default: str = "") -> str:
+        return self._repo.get_setting(key) or default
+
+    def set(self, key: str, value: str) -> None:
+        self._repo.set_setting(key, value)
 
 
 class SubjectWorkspaceView(QWidget):
@@ -108,6 +122,9 @@ class SubjectWorkspaceView(QWidget):
         )
         top_row.addWidget(self._restore_btn)
 
+        self._music_bar = StudyMusicBar(settings=_RepoSettings(self._repo))
+        top_row.addWidget(self._music_bar)
+
         self._focus_btn = QPushButton("▶ Start Focus")
         self._focus_btn.setObjectName("sw_secondary_btn")
         self._focus_btn.clicked.connect(self._on_start_focus_clicked)
@@ -175,6 +192,7 @@ class SubjectWorkspaceView(QWidget):
         self._pdf_panel.data_updated.connect(self._sync_after_data_update)
 
         self._coding_panel.open_pdf_requested.connect(self._open_pdf_from_code)
+        self._coding_panel.open_rough_requested.connect(self._open_question_in_rough)
         self._coding_panel.data_updated.connect(self._sync_after_data_update)
         self._notes_panel.notes_changed.connect(self._sync_after_data_update)
         self._formula_panel.data_updated.connect(self._sync_after_data_update)
@@ -317,8 +335,9 @@ class SubjectWorkspaceView(QWidget):
         self._practice_panel.open_question(question_id, prefer_code=prefer_code)
 
     def _open_question_from_pdf_banner(self, question_id: int) -> None:
+        prefer_code = bool(self._subject and self._subject.workspace_kind == "programming")
         self.switch_tab(self.SECTION_PRACTICE)
-        self._practice_panel.open_question(question_id, prefer_code=False)
+        self._practice_panel.open_question(question_id, prefer_code=prefer_code)
 
     def _open_note_from_overview(self, note_id: int) -> None:
         self.switch_tab(self.TAB_NOTES)
@@ -354,6 +373,8 @@ class SubjectWorkspaceView(QWidget):
             self._rough_panel.save_current_page()
         if hasattr(self, "_pdf_panel") and self._pdf_panel._dirty:
             self._pdf_panel.save_current_question()
+        if hasattr(self, "_coding_panel"):
+            self._coding_panel.flush_pending_save()
 
     def _on_back(self) -> None:
         self.flush_pending_saves()
@@ -361,4 +382,5 @@ class SubjectWorkspaceView(QWidget):
 
     def cleanup_handles(self) -> None:
         self.flush_pending_saves()
+        self._music_bar.shutdown()
         self._pdf_panel.cleanup_handles()

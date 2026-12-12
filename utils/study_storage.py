@@ -86,6 +86,20 @@ class StudyStorageManager:
         shutil.copy2(src, dest)
         return rel_path, original_name
 
+    def import_library_file(self, source_path: Path) -> Tuple[str, str, int]:
+        """Copy any file into the personal Library store; the original is left untouched."""
+        src = Path(source_path)
+        if not src.exists() or not src.is_file():
+            raise FileNotFoundError(f"File not found: {source_path}")
+        original_name = src.name
+        safe_name = sanitize_filename(original_name, "file.bin")
+        rel_dir = Path("library")
+        self._safe_target(str(rel_dir)).mkdir(parents=True, exist_ok=True)
+        rel_path = (rel_dir / f"{uuid.uuid4().hex[:10]}_{safe_name}").as_posix()
+        dest = self._safe_target(rel_path)
+        shutil.copy2(src, dest)
+        return rel_path, original_name, dest.stat().st_size
+
     def delete_stored_file(self, rel_path: str) -> bool:
         """Delete a stored artifact if it exists inside managed workspace storage."""
         if not rel_path:

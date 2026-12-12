@@ -115,7 +115,7 @@ class MaterialsSectionPanel(QWidget):
         self._created_lbl.setObjectName("sw_hint")
         self._created_lbl.setWordWrap(True)
         bl.addWidget(self._created_lbl, 1)
-        jump_btn = QPushButton("Open in Practice →")
+        jump_btn = QPushButton("Start solving →")
         jump_btn.setObjectName("sw_primary_btn")
         jump_btn.clicked.connect(self._open_last_created_question)
         bl.addWidget(jump_btn)
@@ -140,6 +140,7 @@ class MaterialsSectionPanel(QWidget):
         root.addWidget(self._stack, 1)
 
         self._pdf_panel.question_created_from_pdf.connect(self.show_question_created_banner)
+        self._pdf_panel.questions_imported.connect(self.show_questions_imported_banner)
         self._pdf_panel.pdf_reader_widget.document_changed.connect(lambda _d: self.refresh_counts())
         self._notes_panel.notes_changed.connect(self.refresh_counts)
         self._formula_panel.data_updated.connect(self.refresh_counts)
@@ -303,7 +304,15 @@ class MaterialsSectionPanel(QWidget):
 
     def show_question_created_banner(self, question_id: int) -> None:
         self._last_created_qid = question_id
-        self._created_lbl.setText("Question created from PDF selection and saved to Practice → Question Library.")
+        self._created_lbl.setText("Question saved from the PDF.")
+        self._created_banner.setVisible(True)
+
+    def show_questions_imported_banner(self, count: int, first_question_id: int) -> None:
+        self._last_created_qid = first_question_id
+        self._created_lbl.setText(
+            f"{count} question{'s' if count != 1 else ''} added. Each one has its own space for code attempts, "
+            "errors, fixes and rough work."
+        )
         self._created_banner.setVisible(True)
 
     def _open_last_created_question(self) -> None:

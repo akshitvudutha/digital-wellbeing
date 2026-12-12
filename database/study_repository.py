@@ -9,6 +9,7 @@ from typing import Dict, List, Optional
 from core.logger import logger
 
 from database.models import (
+    CODE_ATTEMPT_OUTCOMES,
     CalculatorHistoryEntry,
     StudyCodeAttempt,
     StudyDocument,
@@ -89,6 +90,11 @@ _VALID_DIFFICULTIES = {"easy", "medium", "hard"}
 _VALID_BG_STYLES = {"blank", "grid", "ruled", "dots"}
 _VALID_MISTAKE_STATUSES = {"unreviewed", "needs_revision", "mastered"}
 _VALID_ANNOTATION_KINDS = {"highlight", "bookmark", "note"}
+
+
+def _clean_outcome(raw: Optional[str]) -> str:
+    value = (raw or "").strip().lower()
+    return value if value in CODE_ATTEMPT_OUTCOMES else "untested"
 
 
 def _parse_dt(raw: Optional[str]) -> Optional[datetime]:
@@ -1004,8 +1010,8 @@ class StudyWorkspaceRepositoryMixin:
                         """
                         INSERT INTO study_code_attempts
                             (question_id, attempt_number, language, filename, code_content,
-                             notes, is_final_working, source)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                             notes, is_final_working, source, outcome, error_text, fix_notes)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                         (
                             attempt.question_id,
@@ -1016,6 +1022,9 @@ class StudyWorkspaceRepositoryMixin:
                             attempt.notes.strip(),
                             int(attempt.is_final_working),
                             attempt.source or "pasted",
+                            _clean_outcome(attempt.outcome),
+                            attempt.error_text or "",
+                            attempt.fix_notes or "",
                         ),
                     )
                     attempt.id = cur.lastrowid
@@ -1023,7 +1032,8 @@ class StudyWorkspaceRepositoryMixin:
                 cur.execute(
                     """
                     UPDATE study_code_attempts
-                    SET language=?, filename=?, code_content=?, notes=?, is_final_working=?, source=?
+                    SET language=?, filename=?, code_content=?, notes=?, is_final_working=?, source=?,
+                        outcome=?, error_text=?, fix_notes=?
                     WHERE id=?
                     """,
                     (
@@ -1033,6 +1043,9 @@ class StudyWorkspaceRepositoryMixin:
                         attempt.notes.strip(),
                         int(attempt.is_final_working),
                         attempt.source or "pasted",
+                        _clean_outcome(attempt.outcome),
+                        attempt.error_text or "",
+                        attempt.fix_notes or "",
                         attempt.id,
                     ),
                 )
@@ -1049,6 +1062,27 @@ class StudyWorkspaceRepositoryMixin:
                 (question_id,),
             )
             return [self._row_to_code_attempt(r) for r in cur.fetchall()]
+
+    def get_code_attempt_summaries(self, subject_id: int) -> Dict[int, dict]:
+        """Per-question attempt stats for a subject: count, latest outcome, has_final."""
+        with self._cursor() as cur:
+            cur.execute(
+                """
+                SELECT a.question_id, a.attempt_number, a.outcome, a.is_final_working
+                FROM study_code_attempts a
+                JOIN study_questions q ON q.id = a.question_id
+                WHERE q.subject_id=?
+                ORDER BY a.question_id, a.attempt_number
+                """,
+                (subject_id,),
+            )
+            out: Dict[int, dict] = {}
+            for r in cur.fetchall():
+                d = out.setdefault(int(r["question_id"]), {"count": 0, "latest_outcome": "untested", "has_final": False})
+                d["count"] += 1
+                d["latest_outcome"] = _clean_outcome(r["outcome"])
+                d["has_final"] = d["has_final"] or bool(r["is_final_working"])
+            return out
 
     def mark_code_attempt_final_working(self, attempt_id: int) -> bool:
         with self._write_lock:
@@ -1079,6 +1113,7 @@ class StudyWorkspaceRepositoryMixin:
 
     @staticmethod
     def _row_to_code_attempt(row: sqlite3.Row) -> StudyCodeAttempt:
+        keys = row.keys()
         return StudyCodeAttempt(
             id=row["id"],
             question_id=row["question_id"],
@@ -1089,6 +1124,9 @@ class StudyWorkspaceRepositoryMixin:
             notes=row["notes"],
             is_final_working=bool(row["is_final_working"]),
             source=row["source"],
+            outcome=_clean_outcome(row["outcome"]) if "outcome" in keys else "untested",
+            error_text=(row["error_text"] or "") if "error_text" in keys else "",
+            fix_notes=(row["fix_notes"] or "") if "fix_notes" in keys else "",
             created_at=_parse_dt(row["created_at"]),
         )
 
