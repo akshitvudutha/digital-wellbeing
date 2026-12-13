@@ -17,14 +17,14 @@
   --color-nyw-amber: #f59e0b;
   --color-nyw-amber-dark: #d97706;
 
-  --font-sans: "Segoe UI", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-instrument), "Segoe UI", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
 }
 
 @layer base {
   :root,
   html.dark {
     /* Strict Dark Obsidian Foundation */
-    --background: #000000;
+    --background: #0b0b0d;
     --foreground: #f8fafc;
     --muted: #94a3b8;
     --border: rgba(255, 255, 255, 0.09);
@@ -256,7 +256,7 @@ html.light .ring-glow {
 }
 
 /* Black canvas, like a night sky */
-html.dark body { background-color: #000; }
+html.dark body { background-color: #0b0b0d; }
 
 @keyframes aurora-wave {
   0%, 100% { transform: translateX(0) skewX(0deg); opacity: 0.85; }
@@ -269,3 +269,26 @@ html.dark body { background-color: #000; }
 }
 .water-glint { animation: water-glint 8s ease-in-out infinite; transform-box: view-box; }
 @media (prefers-reduced-motion: reduce) { .aurora-wave, .water-glint { animation: none; } }
+
+/* ── Forest cabin scene ────────────────────────────────────────────── */
+@keyframes window-flicker {
+  0%, 100% { opacity: 1; }
+  45% { opacity: 0.92; }
+  50% { opacity: 0.78; }
+  55% { opacity: 0.95; }
+}
+.window-flicker { animation: window-flicker 5s ease-in-out infinite; }
+@keyframes smoke-rise {
+  0% { transform: translate(0, 0) scale(1); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(-28px, -150px) scale(3.2); opacity: 0; }
+}
+.smoke-rise { animation: smoke-rise 7.5s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes mist-drift {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-40px); }
+}
+.mist-drift { animation: mist-drift 16s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .window-flicker, .smoke-rise, .mist-drift { animation: none; }
+}

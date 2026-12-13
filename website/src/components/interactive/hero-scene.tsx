@@ -1,7 +1,9 @@
+import { Starfield } from "@/components/interactive/starfield"
+
 /**
- * Full-screen hero backdrop: flowing aurora ribbons with fine vertical rays
- * over a low far ridge, mirrored in a still lake, under a star field.
- * Pure SVG, no image assets.
+ * Hero backdrop: interactive star dust over layered pine-forest silhouettes in
+ * mist, with a small cabin whose window glows — someone studying late.
+ * Original SVG artwork; no photos or third-party images.
  */
 
 function rng(seed: number) {
@@ -12,142 +14,101 @@ function rng(seed: number) {
   }
 }
 
-const r = rng(11)
-const STARS = Array.from({ length: 180 }, (_, i) => ({
-  key: i,
-  x: r() * 1600,
-  y: r() * 600,
-  rad: r() < 0.07 ? 1.4 : 0.3 + r() * 0.75,
-  delay: (r() * 6).toFixed(2),
-  o: (0.3 + r() * 0.6).toFixed(2),
-}))
-
-// Aurora ribbons: a wavy centre line; rays hang down from it.
-type Ribbon = { d: string; rays: { x: number; y: number; h: number; w: number; o: number }[]; grad: string; delay: number }
-
-function ribbonRays(seed: number, fn: (x: number) => number, x0: number, x1: number, maxH: number) {
-  const rr = rng(seed)
-  const rays = []
-  for (let x = x0; x < x1; x += 5 + rr() * 7) {
-    rays.push({ x, y: fn(x), h: maxH * (0.45 + rr() * 0.55), w: 2 + rr() * 5, o: 0.25 + rr() * 0.6 })
+/** One pine tree as a path: stacked, slightly ragged tiers on a trunk. */
+function pine(x: number, base: number, h: number, rnd: () => number) {
+  const w = h * (0.34 + rnd() * 0.1)
+  const tiers = 7 + Math.floor(rnd() * 4)
+  let d = `M${x} ${base - h}`
+  // right side, top to bottom
+  for (let i = 1; i <= tiers; i++) {
+    const t = i / tiers
+    const y = base - h + h * 0.92 * t
+    const half = (w / 2) * (0.25 + 0.75 * t) * (0.9 + rnd() * 0.25)
+    d += ` L${(x + half).toFixed(1)} ${y.toFixed(1)} L${(x + half * 0.45).toFixed(1)} ${(y - h * 0.02).toFixed(1)}`
   }
-  return rays
+  d += ` L${(x + w * 0.04).toFixed(1)} ${base} L${(x - w * 0.04).toFixed(1)} ${base}`
+  // left side, bottom to top
+  for (let i = tiers; i >= 1; i--) {
+    const t = i / tiers
+    const y = base - h + h * 0.92 * t
+    const half = (w / 2) * (0.25 + 0.75 * t) * (0.9 + rnd() * 0.25)
+    d += ` L${(x - half * 0.45).toFixed(1)} ${(y - h * 0.02).toFixed(1)} L${(x - half).toFixed(1)} ${y.toFixed(1)}`
+  }
+  return d + " Z"
 }
 
-const f1 = (x: number) => 250 + 70 * Math.sin(x / 260) + 25 * Math.sin(x / 90)
-const f2 = (x: number) => 190 + 60 * Math.sin(x / 210 + 1.7) + 20 * Math.sin(x / 70)
-const f3 = (x: number) => 320 + 40 * Math.sin(x / 300 + 0.6)
-
-function wavePath(fn: (x: number) => number, x0: number, x1: number) {
-  let d = `M${x0} ${fn(x0).toFixed(1)}`
-  for (let x = x0 + 20; x <= x1; x += 20) d += ` L${x} ${fn(x).toFixed(1)}`
-  return d
+function forest(seed: number, n: number, x0: number, x1: number, baseFn: (x: number) => number, hMin: number, hMax: number) {
+  const rnd = rng(seed)
+  const paths: string[] = []
+  for (let i = 0; i < n; i++) {
+    const x = x0 + (x1 - x0) * (i / n) + (rnd() - 0.5) * ((x1 - x0) / n)
+    paths.push(pine(x, baseFn(x), hMin + rnd() * (hMax - hMin), rnd))
+  }
+  return paths.join(" ")
 }
 
-const RIBBONS: Ribbon[] = [
-  { d: wavePath(f1, -50, 640), rays: ribbonRays(3, f1, -50, 640, 230), grad: "rayA", delay: 0 },
-  { d: wavePath(f2, 980, 1650), rays: ribbonRays(5, f2, 980, 1650, 260), grad: "rayB", delay: 2 },
-  { d: wavePath(f3, 420, 1200), rays: ribbonRays(9, f3, 420, 1200, 150), grad: "rayC", delay: 4 },
-]
+const hill = (y: number, a: number, f: number, p = 0) => (x: number) => y + a * Math.sin(x / f + p)
 
-function Aurora() {
-  return (
-    <>
-      {RIBBONS.map((rb, i) => (
-        <g key={i} className="aurora-wave" style={{ animationDelay: `${rb.delay}s` }}>
-          {rb.rays.map((ray, j) => (
-            <rect key={j} x={ray.x} y={ray.y - ray.h * 0.15} width={ray.w} height={ray.h} fill={`url(#${rb.grad})`} opacity={ray.o} />
-          ))}
-          <path d={rb.d} stroke="#6ee7b7" strokeWidth="10" strokeOpacity="0.35" fill="none" filter="url(#glow)" />
-        </g>
-      ))}
-    </>
-  )
-}
+// Precomputed once at module load (deterministic, so SSR and client match).
+const FAR = forest(3, 110, -40, 1640, hill(782, 10, 210), 32, 64)
+const MID = forest(7, 64, -40, 1640, hill(838, 8, 260, 1.3), 46, 92)
+const NEAR_L = forest(11, 8, -60, 300, hill(905, 0, 1), 300, 560)
+const NEAR_R = forest(13, 7, 1320, 1660, hill(905, 0, 1), 280, 540)
 
 export function HeroScene() {
   return (
-    <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden pointer-events-none bg-black">
-      <svg className="absolute inset-0 w-full h-full" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
+    <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden bg-[#0b0b0d]">
+      <Starfield className="absolute inset-0" />
+
+      <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
         <defs>
-          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#000" />
-            <stop offset="0.6" stopColor="#010604" />
-            <stop offset="0.72" stopColor="#031009" />
+          <linearGradient id="horizon" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#0b0b0d" stopOpacity="0" />
+            <stop offset="0.55" stopColor="#0f1a17" stopOpacity="0.6" />
+            <stop offset="1" stopColor="#13211c" stopOpacity="0.9" />
           </linearGradient>
-          {/* Rays: bright at the ribbon, fading downward; pink/violet tips at the top */}
-          <linearGradient id="rayA" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#c4b5fd" stopOpacity="0" />
-            <stop offset="0.12" stopColor="#a7f3d0" stopOpacity="0.9" />
-            <stop offset="0.35" stopColor="#34d399" stopOpacity="0.55" />
-            <stop offset="1" stopColor="#059669" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="rayB" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#f0abfc" stopOpacity="0" />
-            <stop offset="0.1" stopColor="#c4b5fd" stopOpacity="0.55" />
-            <stop offset="0.3" stopColor="#5eead4" stopOpacity="0.6" />
-            <stop offset="1" stopColor="#10b981" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="rayC" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#6ee7b7" stopOpacity="0" />
-            <stop offset="0.2" stopColor="#6ee7b7" stopOpacity="0.4" />
-            <stop offset="1" stopColor="#10b981" stopOpacity="0" />
-          </linearGradient>
-          <filter id="glow" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="14" /></filter>
-          <filter id="rays" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3.5" /></filter>
-          <filter id="haze" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="60" /></filter>
-          <radialGradient id="centerDark" cx="0.5" cy="0.36" r="0.32">
-            <stop offset="0" stopColor="#000" stopOpacity="0.75" />
-            <stop offset="1" stopColor="#000" stopOpacity="0" />
+          <filter id="mist" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="22" /></filter>
+          <filter id="smoke" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="9" /></filter>
+          <radialGradient id="windowGlow">
+            <stop offset="0" stopColor="#fbbf24" stopOpacity="0.55" />
+            <stop offset="0.35" stopColor="#f59e0b" stopOpacity="0.18" />
+            <stop offset="1" stopColor="#f59e0b" stopOpacity="0" />
           </radialGradient>
-          <linearGradient id="ridge" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#0a1f18" />
-            <stop offset="1" stopColor="#010302" />
-          </linearGradient>
-          <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#041510" />
-            <stop offset="1" stopColor="#000" />
-          </linearGradient>
-          <linearGradient id="reflFade" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#fff" stopOpacity="0.5" />
-            <stop offset="1" stopColor="#fff" stopOpacity="0" />
-          </linearGradient>
-          <mask id="reflMask"><rect x="0" y="648" width="1600" height="252" fill="url(#reflFade)" /></mask>
         </defs>
 
-        <rect width="1600" height="900" fill="url(#sky)" />
+        {/* Faint glow along the horizon */}
+        <rect x="0" y="600" width="1600" height="220" fill="url(#horizon)" />
 
-        {STARS.map((s) => (
-          <circle key={s.key} cx={s.x} cy={s.y} r={s.rad} fill="#ecfdf5" opacity={s.o} className="star-twinkle" style={{ animationDelay: `${s.delay}s` }} />
-        ))}
+        {/* Far forest, softened by distance */}
+        <path d={FAR} fill="#17221f" />
+        <rect x="-50" y="752" width="1700" height="60" fill="#9ca3af" opacity="0.07" filter="url(#mist)" className="mist-drift" />
 
-        {/* Soft colour haze behind the ribbons */}
-        <ellipse cx="380" cy="330" rx="420" ry="160" fill="#10b981" opacity="0.12" filter="url(#haze)" />
-        <ellipse cx="1300" cy="260" rx="380" ry="150" fill="#8b5cf6" opacity="0.08" filter="url(#haze)" />
+        {/* Middle forest */}
+        <path d={MID} fill="#0e1513" />
+        <rect x="-50" y="815" width="1700" height="60" fill="#9ca3af" opacity="0.05" filter="url(#mist)" className="mist-drift" style={{ animationDelay: "-6s" }} />
 
-        <g filter="url(#rays)"><Aurora /></g>
-
-        {/* Keep the headline area calm */}
-        <rect width="1600" height="900" fill="url(#centerDark)" />
-
-        {/* Low far ridge */}
-        <path d="M0 610 C 140 575, 260 598, 380 584 S 600 540, 760 566 S 980 604, 1120 578 S 1380 548, 1500 572 S 1580 590, 1600 584 L1600 652 L0 652 Z" fill="url(#ridge)" />
-        <path d="M0 632 C 220 610, 400 636, 600 620 S 960 600, 1160 624 S 1480 610, 1600 626 L1600 652 L0 652 Z" fill="#010503" />
-
-        {/* Lake with the aurora mirrored, softly */}
-        <rect x="0" y="650" width="1600" height="250" fill="url(#lake)" />
-        <g mask="url(#reflMask)">
-          <g filter="url(#glow)" opacity="0.7" transform="translate(0 1300) scale(1 -1)"><Aurora /></g>
+        {/* Cabin on the middle ground */}
+        <g transform="translate(800 858) scale(1.35)">
+          <circle cx="-6" cy="-30" r="150" fill="url(#windowGlow)" className="window-flicker" />
+          <path d="M-46 0 L-46 -38 L0 -72 L46 -38 L46 0 Z" fill="#0c100f" />
+          <path d="M-54 -34 L0 -78 L54 -34" stroke="#0c100f" strokeWidth="8" fill="none" strokeLinejoin="round" />
+          <rect x="20" y="-82" width="10" height="26" fill="#0c100f" />
+          <rect x="-24" y="-30" width="18" height="16" rx="1.5" fill="#fbbf24" className="window-flicker" />
+          <rect x="6" y="-30" width="14" height="30" rx="1" fill="#0f1513" />
+          <g filter="url(#smoke)" fill="#cbd5e1">
+            <circle cx="25" cy="-96" r="7" opacity="0.18" className="smoke-rise" />
+            <circle cx="25" cy="-96" r="9" opacity="0.14" className="smoke-rise" style={{ animationDelay: "2.5s" }} />
+            <circle cx="25" cy="-96" r="11" opacity="0.1" className="smoke-rise" style={{ animationDelay: "5s" }} />
+          </g>
         </g>
-        <g className="water-glint" filter="url(#rays)">
-          <ellipse cx="420" cy="700" rx="180" ry="5" fill="#6ee7b7" opacity="0.16" />
-          <ellipse cx="1260" cy="688" rx="140" ry="4" fill="#c4b5fd" opacity="0.12" />
-          <ellipse cx="820" cy="742" rx="240" ry="6" fill="#6ee7b7" opacity="0.08" />
-        </g>
-        <rect x="0" y="649" width="1600" height="1.5" fill="#6ee7b7" opacity="0.18" />
+
+        {/* Tall trees framing the edges */}
+        <path d={NEAR_L} fill="#07090a" />
+        <path d={NEAR_R} fill="#07090a" />
+        <rect x="0" y="872" width="1600" height="40" fill="#07090a" />
       </svg>
 
-      <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-b from-transparent to-black" />
+      <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-[#0b0b0d] pointer-events-none" />
     </div>
   )
 }

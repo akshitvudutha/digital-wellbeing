@@ -4,6 +4,7 @@ import { motion } from "framer-motion"
 import { siteConfig } from "@/config/site"
 import { HeroScene } from "@/components/interactive/hero-scene"
 import { ExamEmblems } from "@/components/interactive/exam-emblems"
+import { LaurelBadge } from "@/components/ui/laurel-badge"
 import {
   ArrowRight,
   Bug,
@@ -42,7 +43,7 @@ function GetButton({ large = false }: { large?: boolean }) {
 /** Two-line display heading; the second line is green. */
 function Display({ top, bottom, className = "" }: { top: string; bottom: string; className?: string }) {
   return (
-    <h2 className={`text-[40px] leading-[1.05] md:text-[64px] font-semibold tracking-[-0.03em] ${className}`}>
+    <h2 className={`text-[36px] leading-[1.1] md:text-[54px] font-semibold tracking-[-0.025em] ${className}`}>
       <span className="text-white">{top}</span>
       <br />
       <span className="text-emerald-400">{bottom}</span>
@@ -118,39 +119,40 @@ export default function Home() {
     <div className="flex flex-col min-h-screen bg-black text-white">
       <main className="flex-1">
         {/* ── HERO ─────────────────────────────────────────────────────── */}
-        <section className="relative isolate min-h-[100svh] flex flex-col items-center justify-start overflow-hidden">
+        <section className="relative isolate min-h-[100svh] flex flex-col items-center overflow-hidden">
           <HeroScene />
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1, ease }}
-            className="relative z-10 mt-[18vh] px-6 text-center max-w-4xl"
+            className="relative z-10 mt-[17vh] px-6 text-center max-w-4xl"
           >
-            <a
-              href="#study"
-              className="inline-flex items-center gap-2 mb-8 px-3.5 py-1.5 rounded-full text-[13px] text-white/75 bg-white/[0.05] border border-white/10 backdrop-blur hover:text-white transition-colors"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              New in {siteConfig.version}: turn PDFs into practice questions
-              <ArrowRight className="w-3.5 h-3.5" />
-            </a>
-            <h1 className="text-[52px] leading-[1] sm:text-[80px] md:text-[104px] font-semibold tracking-[-0.045em]">
+            <h1 className="text-[48px] leading-[1.04] sm:text-[72px] md:text-[86px] font-bold tracking-[-0.035em]">
               <span className="text-white">Study more.</span>
               <br />
               <span className="text-emerald-400">Scroll less.</span>
             </h1>
-            <p className="mt-7 text-lg md:text-xl text-white/60 max-w-xl mx-auto leading-relaxed">
+            <p className="mt-6 text-lg md:text-xl text-white/65 max-w-xl mx-auto leading-relaxed">
               The free focus app for students on Windows. Block distractions, practise from your PDFs, keep every file that matters.
             </p>
-            <div className="mt-10 flex flex-col items-center gap-3">
+            <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3">
               <GetButton large />
-              <span className="text-[13px] text-white/45">Free · Windows 10 &amp; 11 · No account needed</span>
+              <a
+                href="#features"
+                className="inline-flex items-center gap-2 px-6 py-4 rounded-full text-base font-medium text-white/85 border border-white/15 hover:bg-white/[0.06] transition-colors"
+              >
+                See what&apos;s inside
+              </a>
+            </div>
+            <div className="mt-9 flex items-center justify-center gap-8">
+              <LaurelBadge top="Forever" big="100% Free" bottom="no trial, no card" />
+              <LaurelBadge top="Your data" big="Zero" bottom="telemetry" />
             </div>
           </motion.div>
         </section>
 
         {/* ── EXAMS ───────────────────────────────────────────────────── */}
-        <section className="relative -mt-24 pb-20 md:pb-24">
+        <section className="relative pt-10 pb-20 md:pb-28">
           <ExamEmblems />
         </section>
 

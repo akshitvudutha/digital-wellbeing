@@ -1,11 +1,18 @@
 import type { Metadata, Viewport } from "next"
 import "./globals.css"
+import { Instrument_Sans } from "next/font/google"
 import { siteConfig } from "@/config/site"
 import { Navbar } from "@/components/layout/navbar"
 import { Footer } from "@/components/layout/footer"
 import { CursorGlow } from "@/components/interactive/cursor-glow"
 import { Analytics } from "@vercel/analytics/react"
 import { SpeedInsights } from "@vercel/speed-insights/next"
+
+const instrumentSans = Instrument_Sans({
+  subsets: ["latin"],
+  variable: "--font-instrument",
+  display: "swap",
+})
 
 export const viewport: Viewport = {
   themeColor: "#080a0d",
@@ -108,7 +115,7 @@ export default function RootLayout({
   }
 
   return (
-    <html lang="en" className="dark scroll-smooth" style={{ colorScheme: "dark" }}>
+    <html lang="en" className={`dark scroll-smooth ${instrumentSans.variable}`} style={{ colorScheme: "dark" }}>
       <head>
         <script
           type="application/ld+json"

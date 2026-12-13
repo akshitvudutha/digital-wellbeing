@@ -50,7 +50,7 @@ export function CursorGlow() {
       className="hidden md:block pointer-events-none fixed left-0 top-0 z-[60] w-[760px] h-[760px] rounded-full opacity-0"
       style={{
         background:
-          "radial-gradient(circle, rgba(220,255,240,0.11) 0%, rgba(200,255,230,0.08) 14%, rgba(180,255,220,0.055) 28%, rgba(160,250,210,0.032) 42%, rgba(140,240,200,0.016) 56%, rgba(120,230,190,0.006) 68%, transparent 78%)",
+          "radial-gradient(circle, rgba(230,255,244,0.20) 0%, rgba(200,255,230,0.14) 14%, rgba(180,255,220,0.09) 28%, rgba(160,250,210,0.05) 42%, rgba(140,240,200,0.025) 56%, rgba(120,230,190,0.01) 68%, transparent 78%)",
         filter: "blur(26px)",
         mixBlendMode: "screen",
         transition: "opacity 0.6s ease",
