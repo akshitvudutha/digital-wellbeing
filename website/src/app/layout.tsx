@@ -3,6 +3,7 @@ import "./globals.css"
 import { siteConfig } from "@/config/site"
 import { Navbar } from "@/components/layout/navbar"
 import { Footer } from "@/components/layout/footer"
+import { CursorGlow } from "@/components/interactive/cursor-glow"
 import { Analytics } from "@vercel/analytics/react"
 import { SpeedInsights } from "@vercel/speed-insights/next"
 
@@ -125,6 +126,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-background font-sans antialiased text-foreground selection:bg-nyw-emerald/20 selection:text-white">
         <Navbar />
+        <CursorGlow />
         {children}
         <Footer />
         <Analytics />

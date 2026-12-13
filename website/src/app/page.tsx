@@ -3,6 +3,7 @@ import Image from "next/image"
 import { motion } from "framer-motion"
 import { siteConfig } from "@/config/site"
 import { AppWindow } from "@/components/ui/app-window"
+import { HeroScene } from "@/components/interactive/hero-scene"
 import {
   ArrowRight,
   BookOpen,
@@ -113,9 +114,8 @@ export default function Home() {
     <div className="flex flex-col min-h-screen bg-background text-foreground">
       <main className="flex-1">
         {/* ── HERO ─────────────────────────────────────────────────────── */}
-        <section className="relative pt-32 md:pt-40 pb-10 overflow-hidden">
-          <div className="absolute inset-0 hero-grid pointer-events-none -z-10" />
-          <div className="absolute top-24 left-1/2 -translate-x-1/2 w-[900px] h-[500px] rounded-full bg-gradient-to-tr from-nyw-emerald/20 via-emerald-500/5 to-nyw-amber/10 blur-[120px] pointer-events-none -z-10" />
+        <section className="relative isolate pt-32 md:pt-40 pb-10 overflow-hidden">
+          <HeroScene />
 
           <div className="container mx-auto px-6 max-w-5xl text-center">
             <motion.div

@@ -209,3 +209,21 @@ html.light .ring-glow {
     0 30px 80px -24px rgba(16, 185, 129, 0.25),
     0 40px 100px -40px rgba(0, 0, 0, 0.18);
 }
+
+/* ── Hero night scene ──────────────────────────────────────────────── */
+@keyframes twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+.star-twinkle { animation: twinkle 4.5s ease-in-out infinite; }
+
+@keyframes aurora-drift {
+  0%, 100% { transform: translateX(0) translateY(0) scaleY(1); }
+  50% { transform: translateX(-60px) translateY(14px) scaleY(1.12); }
+}
+.aurora-drift { animation: aurora-drift 18s ease-in-out infinite; transform-origin: center; }
+.aurora-drift-slow { animation: aurora-drift 26s ease-in-out infinite reverse; transform-origin: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .star-twinkle, .aurora-drift, .aurora-drift-slow { animation: none; }
+}
