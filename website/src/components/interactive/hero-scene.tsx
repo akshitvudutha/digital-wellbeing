@@ -1,92 +1,153 @@
 /**
- * Hero backdrop: night sky with drifting aurora, stars, a crescent moon and
- * layered rolling hills — "late-night study" mood, drawn as inline SVG.
+ * Full-screen hero backdrop: flowing aurora ribbons with fine vertical rays
+ * over a low far ridge, mirrored in a still lake, under a star field.
+ * Pure SVG, no image assets.
  */
 
-// Deterministic pseudo-random stars so server and client markup match.
-function stars(count: number) {
-  let seed = 7
-  const rnd = () => {
-    seed = (seed * 16807) % 2147483647
-    return seed / 2147483647
+function rng(seed: number) {
+  let s = seed
+  return () => {
+    s = (s * 16807) % 2147483647
+    return s / 2147483647
   }
-  return Array.from({ length: count }, (_, i) => ({
-    x: rnd() * 1600,
-    y: rnd() * 520,
-    r: rnd() < 0.12 ? 1.6 : rnd() * 0.9 + 0.4,
-    d: (rnd() * 6).toFixed(2),
-    key: i,
-  }))
 }
 
-const STARS = stars(105)
+const r = rng(11)
+const STARS = Array.from({ length: 180 }, (_, i) => ({
+  key: i,
+  x: r() * 1600,
+  y: r() * 600,
+  rad: r() < 0.07 ? 1.4 : 0.3 + r() * 0.75,
+  delay: (r() * 6).toFixed(2),
+  o: (0.3 + r() * 0.6).toFixed(2),
+}))
+
+// Aurora ribbons: a wavy centre line; rays hang down from it.
+type Ribbon = { d: string; rays: { x: number; y: number; h: number; w: number; o: number }[]; grad: string; delay: number }
+
+function ribbonRays(seed: number, fn: (x: number) => number, x0: number, x1: number, maxH: number) {
+  const rr = rng(seed)
+  const rays = []
+  for (let x = x0; x < x1; x += 5 + rr() * 7) {
+    rays.push({ x, y: fn(x), h: maxH * (0.45 + rr() * 0.55), w: 2 + rr() * 5, o: 0.25 + rr() * 0.6 })
+  }
+  return rays
+}
+
+const f1 = (x: number) => 250 + 70 * Math.sin(x / 260) + 25 * Math.sin(x / 90)
+const f2 = (x: number) => 190 + 60 * Math.sin(x / 210 + 1.7) + 20 * Math.sin(x / 70)
+const f3 = (x: number) => 320 + 40 * Math.sin(x / 300 + 0.6)
+
+function wavePath(fn: (x: number) => number, x0: number, x1: number) {
+  let d = `M${x0} ${fn(x0).toFixed(1)}`
+  for (let x = x0 + 20; x <= x1; x += 20) d += ` L${x} ${fn(x).toFixed(1)}`
+  return d
+}
+
+const RIBBONS: Ribbon[] = [
+  { d: wavePath(f1, -50, 640), rays: ribbonRays(3, f1, -50, 640, 230), grad: "rayA", delay: 0 },
+  { d: wavePath(f2, 980, 1650), rays: ribbonRays(5, f2, 980, 1650, 260), grad: "rayB", delay: 2 },
+  { d: wavePath(f3, 420, 1200), rays: ribbonRays(9, f3, 420, 1200, 150), grad: "rayC", delay: 4 },
+]
+
+function Aurora() {
+  return (
+    <>
+      {RIBBONS.map((rb, i) => (
+        <g key={i} className="aurora-wave" style={{ animationDelay: `${rb.delay}s` }}>
+          {rb.rays.map((ray, j) => (
+            <rect key={j} x={ray.x} y={ray.y - ray.h * 0.15} width={ray.w} height={ray.h} fill={`url(#${rb.grad})`} opacity={ray.o} />
+          ))}
+          <path d={rb.d} stroke="#6ee7b7" strokeWidth="10" strokeOpacity="0.35" fill="none" filter="url(#glow)" />
+        </g>
+      ))}
+    </>
+  )
+}
 
 export function HeroScene() {
   return (
-    <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[1000px] -z-10 overflow-hidden pointer-events-none">
-      {/* Sky gradient */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#040a0b] via-[#06110f] to-background dark:opacity-100 opacity-0" />
-
-      <svg className="absolute inset-0 w-full h-full dark:opacity-100 opacity-40" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice">
+    <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden pointer-events-none bg-black">
+      <svg className="absolute inset-0 w-full h-full" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
         <defs>
-          <linearGradient id="aur1" x1="0" x2="1">
-            <stop offset="0" stopColor="#10b981" stopOpacity="0" />
-            <stop offset="0.35" stopColor="#34d399" stopOpacity="0.55" />
-            <stop offset="0.7" stopColor="#22d3ee" stopOpacity="0.35" />
-            <stop offset="1" stopColor="#a78bfa" stopOpacity="0" />
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#000" />
+            <stop offset="0.6" stopColor="#010604" />
+            <stop offset="0.72" stopColor="#031009" />
           </linearGradient>
-          <linearGradient id="aur2" x1="0" x2="1">
-            <stop offset="0" stopColor="#f59e0b" stopOpacity="0" />
-            <stop offset="0.5" stopColor="#10b981" stopOpacity="0.4" />
+          {/* Rays: bright at the ribbon, fading downward; pink/violet tips at the top */}
+          <linearGradient id="rayA" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#c4b5fd" stopOpacity="0" />
+            <stop offset="0.12" stopColor="#a7f3d0" stopOpacity="0.9" />
+            <stop offset="0.35" stopColor="#34d399" stopOpacity="0.55" />
+            <stop offset="1" stopColor="#059669" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="rayB" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#f0abfc" stopOpacity="0" />
+            <stop offset="0.1" stopColor="#c4b5fd" stopOpacity="0.55" />
+            <stop offset="0.3" stopColor="#5eead4" stopOpacity="0.6" />
             <stop offset="1" stopColor="#10b981" stopOpacity="0" />
           </linearGradient>
-          <filter id="blur40"><feGaussianBlur stdDeviation="40" /></filter>
-          <filter id="blur18"><feGaussianBlur stdDeviation="18" /></filter>
-          <radialGradient id="moonGlow">
-            <stop offset="0" stopColor="#fef3c7" stopOpacity="0.45" />
-            <stop offset="1" stopColor="#fef3c7" stopOpacity="0" />
+          <linearGradient id="rayC" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#6ee7b7" stopOpacity="0" />
+            <stop offset="0.2" stopColor="#6ee7b7" stopOpacity="0.4" />
+            <stop offset="1" stopColor="#10b981" stopOpacity="0" />
+          </linearGradient>
+          <filter id="glow" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="14" /></filter>
+          <filter id="rays" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3.5" /></filter>
+          <filter id="haze" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="60" /></filter>
+          <radialGradient id="centerDark" cx="0.5" cy="0.36" r="0.32">
+            <stop offset="0" stopColor="#000" stopOpacity="0.75" />
+            <stop offset="1" stopColor="#000" stopOpacity="0" />
           </radialGradient>
-          <linearGradient id="hill1" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#0f3b2e" />
-            <stop offset="1" stopColor="#07120f" />
+          <linearGradient id="ridge" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#0a1f18" />
+            <stop offset="1" stopColor="#010302" />
           </linearGradient>
-          <linearGradient id="hill2" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#0b2a21" />
-            <stop offset="1" stopColor="#060d0b" />
+          <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#041510" />
+            <stop offset="1" stopColor="#000" />
           </linearGradient>
-          <linearGradient id="hill3" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#081a15" />
-            <stop offset="1" stopColor="#080a0d" />
+          <linearGradient id="reflFade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#fff" stopOpacity="0.5" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0" />
           </linearGradient>
+          <mask id="reflMask"><rect x="0" y="648" width="1600" height="252" fill="url(#reflFade)" /></mask>
         </defs>
 
-        {/* Stars */}
-        <g>
-          {STARS.map((s) => (
-            <circle key={s.key} cx={s.x} cy={s.y} r={s.r} fill="#e2fbef" opacity="0.8" className="star-twinkle" style={{ animationDelay: `${s.d}s` }} />
-          ))}
-        </g>
+        <rect width="1600" height="900" fill="url(#sky)" />
 
-        {/* Aurora ribbons */}
-        <g filter="url(#blur40)" className="aurora-drift">
-          <path d="M-100 260 C 250 120, 520 330, 820 210 S 1350 90, 1700 230 L 1700 330 C 1350 200, 1100 360, 820 320 S 300 230, -100 380 Z" fill="url(#aur1)" />
-        </g>
-        <g filter="url(#blur18)" className="aurora-drift-slow">
-          <path d="M-100 330 C 300 230, 600 400, 900 300 S 1400 220, 1700 320 L 1700 360 C 1400 270, 1150 420, 900 360 S 300 300, -100 380 Z" fill="url(#aur2)" />
-        </g>
+        {STARS.map((s) => (
+          <circle key={s.key} cx={s.x} cy={s.y} r={s.rad} fill="#ecfdf5" opacity={s.o} className="star-twinkle" style={{ animationDelay: `${s.delay}s` }} />
+        ))}
 
-        {/* Moon */}
-        <circle cx="1180" cy="170" r="110" fill="url(#moonGlow)" />
-        <path d="M1180 128 a42 42 0 1 0 34 66 a34 34 0 1 1 -34 -66 Z" fill="#fde68a" opacity="0.9" />
+        {/* Soft colour haze behind the ribbons */}
+        <ellipse cx="380" cy="330" rx="420" ry="160" fill="#10b981" opacity="0.12" filter="url(#haze)" />
+        <ellipse cx="1300" cy="260" rx="380" ry="150" fill="#8b5cf6" opacity="0.08" filter="url(#haze)" />
 
-        {/* Rolling hills, back to front */}
-        <path d="M0 640 C 180 560, 360 600, 520 570 S 860 520, 1040 575 S 1380 610, 1600 560 L1600 1000 L0 1000 Z" fill="url(#hill1)" opacity="0.9" />
-        <path d="M0 700 C 220 640, 420 690, 640 650 S 1020 610, 1240 668 S 1480 690, 1600 650 L1600 1000 L0 1000 Z" fill="url(#hill2)" />
-        <path d="M0 770 C 260 720, 520 770, 780 740 S 1260 700, 1600 745 L1600 1000 L0 1000 Z" fill="url(#hill3)" />
+        <g filter="url(#rays)"><Aurora /></g>
+
+        {/* Keep the headline area calm */}
+        <rect width="1600" height="900" fill="url(#centerDark)" />
+
+        {/* Low far ridge */}
+        <path d="M0 610 C 140 575, 260 598, 380 584 S 600 540, 760 566 S 980 604, 1120 578 S 1380 548, 1500 572 S 1580 590, 1600 584 L1600 652 L0 652 Z" fill="url(#ridge)" />
+        <path d="M0 632 C 220 610, 400 636, 600 620 S 960 600, 1160 624 S 1480 610, 1600 626 L1600 652 L0 652 Z" fill="#010503" />
+
+        {/* Lake with the aurora mirrored, softly */}
+        <rect x="0" y="650" width="1600" height="250" fill="url(#lake)" />
+        <g mask="url(#reflMask)">
+          <g filter="url(#glow)" opacity="0.7" transform="translate(0 1300) scale(1 -1)"><Aurora /></g>
+        </g>
+        <g className="water-glint" filter="url(#rays)">
+          <ellipse cx="420" cy="700" rx="180" ry="5" fill="#6ee7b7" opacity="0.16" />
+          <ellipse cx="1260" cy="688" rx="140" ry="4" fill="#c4b5fd" opacity="0.12" />
+          <ellipse cx="820" cy="742" rx="240" ry="6" fill="#6ee7b7" opacity="0.08" />
+        </g>
+        <rect x="0" y="649" width="1600" height="1.5" fill="#6ee7b7" opacity="0.18" />
       </svg>
 
-      {/* Fade into the page */}
-      <div className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-b from-transparent to-background" />
+      <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-b from-transparent to-black" />
     </div>
   )
 }
