@@ -6,13 +6,42 @@ import { siteConfig } from '@/config/site';
 
 describe('Notch Public Release & Distribution System', () => {
   const originalEnv = { ...process.env };
+  const originalFetch = globalThis.fetch;
+  const fakeAssetStatus = (status: number) => {
+    globalThis.fetch = (async () => new Response(null, { status })) as typeof fetch;
+  };
 
   beforeEach(() => {
     process.env = { ...originalEnv };
+    fakeAssetStatus(302); // GitHub redirects to storage when the asset exists
   });
 
   afterEach(() => {
     process.env = { ...originalEnv };
+    globalThis.fetch = originalFetch;
+  });
+
+  it('1b. /api/download falls back to the release page when the installer is missing', async () => {
+    delete process.env.NOTCH_DOWNLOAD_URL;
+    fakeAssetStatus(404);
+
+    const response = await downloadRoute();
+    assert.equal(response.status, 307);
+    assert.equal(
+      response.headers.get('location'),
+      'https://github.com/akshitvudutha/digital-wellbeing/releases/tag/v3.8.0'
+    );
+  });
+
+  it('1c. /api/download still serves the direct link if the existence check fails', async () => {
+    delete process.env.NOTCH_DOWNLOAD_URL;
+    globalThis.fetch = (async () => { throw new Error('offline'); }) as typeof fetch;
+
+    const response = await downloadRoute();
+    assert.equal(
+      response.headers.get('location'),
+      'https://github.com/akshitvudutha/digital-wellbeing/releases/download/v3.8.0/NotchSetup-3.8.0.exe'
+    );
   });
 
   it('1. /api/download redirects to default GitHub release URL with HTTP 307', async () => {
