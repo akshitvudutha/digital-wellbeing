@@ -340,7 +340,9 @@ def test_budget_usage_today_aggregation(repo: Repository):
     from core.constants import AppCategory
 
     today = date.today()
-    now = datetime.now()
+    # Sessions start up to 3h before 'now'; keep them inside today when the
+    # suite runs just after midnight.
+    now = max(datetime.now(), datetime.combine(today, datetime.min.time()) + timedelta(hours=3, minutes=30))
 
     # Seed app sessions
     # 1. VS Code: 3600s (Programming)

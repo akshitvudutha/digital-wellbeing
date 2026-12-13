@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.8.0] — 2026-12-13
+
 ### Added
 - **Library** (sidebar → SAVED) — keep important documents (docx, pdf, pptx, xlsx, images, any file), links and notes in collections such as "GSoC" or "Internships". Notch stores a safe copy of each file, extracts the text so search finds words inside documents, and offers preview, tags, pinning, open / show in folder / save a copy, and drag-and-drop.
 - **Question auto-detection** — uploading a PDF scans it for numbered questions (`1.`, `Q2)`, `Question 3:`, section restarts like "Unit 2") and offers a review dialog to import them, each linked to its source page.
